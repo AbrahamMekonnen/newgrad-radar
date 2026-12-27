@@ -42,5 +42,8 @@ export function browserApplyUrl(ats?: string | null, url?: string | null): strin
   }  if (a === 'greenhouse' && /greenhouse\.io/i.test(value) && !value.includes('#app')) {
     return value + '#app';
   }
+  // Go straight to Ashby's application tab instead of the job description.
+  const ashby = a === 'ashby' && value.match(/^(https:\/\/jobs\.ashbyhq\.com\/[^/?#]+\/[0-9a-f-]{36})\/?(?:[?#].*)?$/i);
+  if (ashby) return ashby[1] + '/application';
   return value;
 }
