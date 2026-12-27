@@ -24,7 +24,8 @@ class Choosing(unittest.TestCase):
             self.assertTrue(c.title_ok(t), t)
         for t in ("Senior Software Engineer", "Staff Software Engineer", "Software Engineer II", "Sales Engineer",
                   "Software Engineer Intern", "Technical Recruiter, Software", "Engineering Manager, Backend",
-                  "Software Engineer - Kernels/CUDA (C++)", "Senior Member of Technical Staff", "Hardware Engineer"):
+                  "Software Engineer - Kernels/CUDA (C++)", "Senior Member of Technical Staff", "Hardware Engineer",
+                  "IT Systems Engineer, Client Platform Engineer, ChromeOS", "Creative AI Engineer", "Research Engineer"):
             self.assertFalse(c.title_ok(t), t)
 
     def test_years(self):
@@ -38,6 +39,12 @@ class Choosing(unittest.TestCase):
                 {"title": "Software Engineer", "location": "New York, NY", "url": "b", "text": ""},
                 {"title": "Backend Engineer", "location": "London, UK", "url": "c", "text": ""}]
         self.assertEqual([j["url"] for j in c.eligible(rows)], ["a"])
+
+    def test_graduation_year(self):
+        self.assertTrue(c.wrong_class("Software Engineer, New Grad 2027", ""))
+        self.assertTrue(c.wrong_class("Software Engineer", "Expected graduation in Spring 2027"))
+        self.assertFalse(c.wrong_class("Software Engineer, New Grad 2027", "You graduated between May 2026 and June 2027"))
+        self.assertFalse(c.wrong_class("Software Engineer - New Grad", "Recent graduates welcome. Our 2027 roadmap is big."))
 
     def test_locations(self):
         for loc in ("San Francisco", "SF Office", "Palo Alto, CA", "London | San Francisco"):
@@ -66,7 +73,7 @@ class Choosing(unittest.TestCase):
         used, seen, today = c.count_history([
             r("OpenAI", "2026-08-01T00:00:00.12+00:00"), r("xAI", "2026-08-01T00:00:00+00:00"),
             r("xAI", "2026-12-01T00:00:00+00:00"), r("Mercor", status="submit_requested", ours=True),
-            r("Mercor", status="waiting_for_browser")], [target("OpenAI", window_days=180)], D, NOW)
+            r("Mercor", status="waiting_for_browser"), r("Harvey", status="processing", ours=True)], [target("OpenAI", window_days=180)], D, NOW)
         self.assertEqual(used, {"openai": 1, "xai": 1, "mercor": 1})
         self.assertEqual(today, 1)
         self.assertEqual(len(seen), 4)
@@ -79,6 +86,16 @@ class Choosing(unittest.TestCase):
         self.assertEqual((used, seen), ({}, {"u"}))
 
 class Boards(unittest.TestCase):
+    def test_shared_board_keeps_only_that_team(self):
+        rows = {"jobs": [{"id": 1, "title": "Software Engineer", "departments": [{"name": "SpaceXSI"}]},
+                         {"id": 2, "title": "Software Engineer", "departments": [{"name": "Starlink"}]}]}
+        got = c.parse_board({"ats": "greenhouse", "token": "spacex", "only": "spacexsi"}, rows)
+        self.assertEqual([j["url"][-1] for j in got], ["1"])
+
+    def test_ashby_name_box_gets_the_full_name(self):
+        from field_knowledge_base import lookup_field
+        self.assertEqual(lookup_field("Legal Name", "_systemfield_name")[0], "full_name")
+
     def test_parse(self):
         g = c.parse_board({"ats": "greenhouse", "token": "xai"}, {"jobs": [
             {"id": 7, "title": " SWE ", "location": {"name": "SF"}, "content": "&lt;p&gt;3+ years of experience&lt;/p&gt;"}]})

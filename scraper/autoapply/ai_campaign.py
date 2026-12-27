@@ -47,7 +47,7 @@ _WANT = re.compile(
     r"software (?:development )?engineer|software developer|\bswe\b|\bsde\b|full[\s-]?stack|back[\s-]?end|front[\s-]?end"
     r"|product engineer|founding engineer|platform engineer|infrastructure engineer|data engineer"
     r"|forward[\s-]deployed|member of (?:the )?technical staff|\bmts\b"
-    r"|\b(?:ai|ml|llm|agents?|machine learning|applied ai|research) engineer|engineer.{0,20}\b(?:ai|agents?)\b"
+    r"|\b(?:ai|ml|llm|agents?|machine learning|applied ai) engineer|engineer.{0,20}\b(?:ai|agents?)\b"
     r"|new grad.{0,30}engineer|engineer.{0,30}new grad", re.I)
 _TOO_SENIOR = re.compile(
     r"\bsenior\b|\bsr\b|\bstaff\b|\bprincipal\b|\blead\b|\bleader\b|\bmanager\b|\bmgr\b|\bhead\b|\bdirector\b"
@@ -56,9 +56,11 @@ _TOO_SENIOR = re.compile(
 _OTHER_JOB = re.compile(
     r"\bsales\b|\brecruit|\bmarketing\b|\bsupport\b|\bsolutions?\b|\bcustomer\b|\bhardware\b|\bfirmware\b"
     r"|\bmechanical\b|\belectrical\b|\bfield\b|\bsecurity\b|\bintern(?:ship)?\b|\bco-?op\b|\bcontract(?:or)?\b"
-    r"|\bpart[\s-]time\b|\bios\b|\bandroid\b|\bembedded\b|\bcuda\b|\bkernels?\b|\bcompiler\b|\bfinance\b|\btax\b"
+    r"|\bpart[\s-]time\b|\bit\b|\bclient platform\b|\bcreative\b|\bios\b|\bandroid\b|\bembedded\b|\bcuda\b|\bkernels?\b|\bcompiler\b|\bfinance\b|\btax\b"
     r"|\bclearance\b|\bgovernment\b|\bnetwork engineer|\bdata cent(?:er|re)\b|\bresearch scientist\b", re.I)
 _NEW_GRAD = re.compile(r"new grad|early[\s-]career|university grad|entry[\s-]level|\bjunior\b|recent grad|\bengineer i\b", re.I)
+_GRAD_LATER = re.compile(r"(?:graduat|degree|class of)[^.]{0,80}\b20(?:2[7-9]|3\d)\b", re.I)
+_GRAD_2026 = re.compile(r"(?:graduat|degree|class of)[^.]{0,80}\b2026\b", re.I)
 _YEARS = re.compile(
     r"(\d{1,2})\s*(?:\+|plus)?\s*(?:(?:-|–|—|to)\s*\d{1,2}\s*\+?\s*)?(?:years?|yrs?)\b(?!\s*(?:old|ago|of age))", re.I)
 _EXPERIENCE = re.compile(r"experience|building|writing|shipping|engineering|professional|industry|developing|working", re.I)
@@ -79,6 +81,13 @@ def required_years(text: str) -> int:
         if n <= 15 and _EXPERIENCE.search(around):
             top = max(top, n)
     return top
+
+
+def wrong_class(title: str, text: str) -> bool:
+    """The role is for people graduating in 2027 or later (this resume says May 2026)."""
+    if _GRAD_2026.search(text or ""):
+        return False
+    return bool(_GRAD_LATER.search(text or "") or re.search(r"\b202[7-9]\b", title))
 
 
 def score(title: str) -> int:
@@ -108,6 +117,10 @@ def parse_board(target: dict, data) -> list[dict]:
     rows = data if ats == "lever" else (data or {}).get("jobs") or []
     for r in rows:
         if ats == "greenhouse":
+            only = target.get("only")  # one team on a parent company's shared board
+            if only and not re.search(only, json.dumps([r.get("title"), r.get("departments"), r.get("offices"),
+                                                        r.get("metadata")]), re.I):
+                continue
             token = target["token"]
             job = {"title": r.get("title"), "location": (r.get("location") or {}).get("name"),
                    "url": f"https://job-boards.greenhouse.io/{token}/jobs/{r.get('id')}",
@@ -135,7 +148,7 @@ def fetch_board(target: dict) -> list[dict]:
         "ashby": "https://api.ashbyhq.com/posting-api/job-board/{}",
         "lever": "https://api.lever.co/v0/postings/{}?mode=json",
     }[target["ats"]].format(target["token"])
-    r = requests.get(url, timeout=30)
+    r = requests.get(url, timeout=60)
     r.raise_for_status()
     return parse_board(target, r.json())
 
@@ -162,6 +175,8 @@ def eligible(jobs: list[dict], priority: int = 1) -> list[dict]:
     # Bay Area postings first, so the same role in two offices keeps the local one.
     for j in sorted(jobs, key=lambda j: not _BAY.search(j.get("location") or "")):
         if not title_ok(j["title"]) or not location_ok(j.get("location"), priority):
+            continue
+        if wrong_class(j["title"], j.get("text", "")):
             continue
         years = required_years(j.get("text", ""))
         if years > MAX_YEARS:
@@ -302,6 +317,8 @@ def count_history(queue: list[dict], targets: list[dict], defaults: dict, now):
     for r in queue:
         ours = (r.get("answers") or {}).get("campaign") == CAMPAIGN
         sent = r.get("submitted_at")
+        if ours and not sent and r["status"] == "processing":
+            continue  # a run that was closed halfway; pick it up again
         if sent or ours:
             seen.add(r.get("job_url"))
         if ours and now - when(r["created_at"]) < dt.timedelta(days=1):
@@ -342,7 +359,8 @@ def queue_and_prepare(client, user: str, picks, submit: bool) -> None:
     profile = build_profile(client, user)
     profile.auto_submit = False  # each job below decides for itself
     companies = {t["slug"]: {"ats_token": t["token"]} for t, _ in picks}
-    for target, job in picks:
+    for n, (target, job) in enumerate(picks, 1):
+        print(f"  [{n}/{len(picks)}] {target['name']}: {job['title']} ... (usually under a minute)", flush=True)
         auto = submit and target.get("mode") != "review"
         existing = (client.table("jobs").select("id").eq("url", job["url"]).limit(1).execute().data) or []
         job_id = existing[0]["id"] if existing else generate_job_id(target["slug"], job["title"], job["url"])
@@ -355,6 +373,7 @@ def queue_and_prepare(client, user: str, picks, submit: bool) -> None:
         fields = {"user_id": user, "job_id": job_id, "job_title": job["title"],
                   "company_slug": target["slug"], "company_name": target["name"], "job_url": job["url"],
                   "ats_type": target["ats"], "priority": 1, "status": "processing",
+                  "prepared_data": None, "needs_user": None, "ready_pct": None, "prepare_log": None,
                   "authorization_source": "standing_rule" if auto else "legacy",
                   "answers": {"campaign": CAMPAIGN, "submit_after_prepare": auto}}
         mine = (client.table("autoapply_job_queue").select("id,status").eq("user_id", user)
@@ -374,7 +393,7 @@ def queue_and_prepare(client, user: str, picks, submit: bool) -> None:
                 {"status": "prepared", "authorization_source": "legacy"}).eq("id", row["id"]).execute()
             status = "prepared (you must certify this one yourself)"
         label = {"submit_requested": "ready, the extension will submit it", "prepared": "waiting for your review"}
-        print(f"  {target['name']}: {job['title']} -> {label.get(status, status)}")
+        print(f"      {label.get(status, status)}", flush=True)
 
 
 # ------------------------------------------------------------------------ CLI
@@ -384,12 +403,14 @@ def load_targets() -> dict:
 
 
 def scan(config: dict) -> list[tuple[dict, list[dict]]]:
+    print(f"Checking {len(config['targets'])} companies for open roles (1-2 minutes)...", flush=True)
     boards = []
     for t in config["targets"]:
         try:
             boards.append((t, eligible(fetch_board(t), t["priority"])))
         except Exception as e:
-            print(f"  could not read {t['name']}: {type(e).__name__}")
+            code = getattr(getattr(e, "response", None), "status_code", "")
+            print(f"  could not read {t['name']}: {type(e).__name__} {code}")
         time.sleep(0.5)
     return boards
 
@@ -442,6 +463,9 @@ def main() -> None:
     ap.add_argument("--submit", action="store_true", help="let the extension submit complete applications")
     ap.add_argument("--loop", action="store_true", help="repeat every 3 hours")
     args = ap.parse_args()
+    import logging
+    for noisy in ("httpx", "httpcore", "prepare_worker"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
     config = load_targets()
     while True:
         try:

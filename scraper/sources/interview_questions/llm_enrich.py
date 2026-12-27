@@ -100,7 +100,7 @@ def _openai_compat_generate(base_url: str, model: str, key: str, prompt: str) ->
                 "messages": [{"role": "user", "content": prompt}],
                 "temperature": 0.1,
             },
-            timeout=60,
+            timeout=40,
         )
         if r.status_code == 200:
             return r.json()["choices"][0]["message"]["content"]
@@ -117,7 +117,9 @@ def _generate(prompt: str) -> Optional[str]:
     model = _get_model()
     if model is not None:
         try:
-            resp = model.generate_content(prompt)
+            # The client's default keeps retrying a busy or out-of-quota model for
+            # 10 minutes. Fail fast so the next provider gets a turn.
+            resp = model.generate_content(prompt, request_options={"timeout": 40, "retry": None})
             text = getattr(resp, "text", "") or ""
             if text.strip():
                 return text

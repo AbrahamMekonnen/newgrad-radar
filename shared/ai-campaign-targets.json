@@ -28,8 +28,10 @@
    "slug": "xai",
    "name": "xAI",
    "ats": "greenhouse",
-   "token": "xai",
-   "priority": 1
+   "token": "spacex",
+   "priority": 1,
+   "only": "spacexsi|spacexai|super intelligence|\\bxai\\b",
+   "note": "xAI is now part of SpaceX and hires on its board"
   },
   {
    "slug": "afterquery",
