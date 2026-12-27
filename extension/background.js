@@ -3,7 +3,7 @@ const DEFAULT_ORIGIN = 'https://newgrad-radar.vercel.app';
 const POLL_ALARM = 'hireradar-poll';
 const EXTENSION_VERSION = chrome.runtime.getManifest().version;
 const currentByTab = new Map();
-const stored = () => chrome.storage.local.get(['origin', 'deviceToken', 'paused', 'canaryCompleted', 'canaryFailed']);
+const stored = () => chrome.storage.local.get(['origin', 'deviceToken', 'paused', 'canaryCompleted', 'canaryFailed', 'watch']);
 const api = async (path, options = {}) => {
   const state = await stored();
   if (!state.deviceToken) throw new Error('Browser helper is not connected.');
@@ -54,6 +54,12 @@ async function poll() {
   try {
     const state = await stored();
     if (!state.deviceToken || state.paused) return;
+    const watching = state.watch !== false;
+    if (watching) {
+      // Do not take the screen away from a form that is waiting for the user.
+      const open = await chrome.storage.session.get(null);
+      if (Object.entries(open).some(([key, job]) => key.startsWith('job:') && job?.waitingForUser)) return;
+    }
     const capacity = adaptiveCapacity(state);
     const batchState = await chrome.storage.session.get('batchClaimCount');
     let batchClaimCount = Number(batchState.batchClaimCount || 0);
@@ -68,7 +74,7 @@ async function poll() {
       if (!data.job) break;
       const job = { ...data.job, runId: crypto.randomUUID() };
       try {
-        const tab = await chrome.tabs.create({ url: job.jobUrl, active: false });
+        const tab = await chrome.tabs.create({ url: job.jobUrl, active: watching });
         if (!tab.id) throw new Error('Could not create ATS tab.');
         currentByTab.set(tab.id, job);
         batchClaimCount += 1;
@@ -177,6 +183,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.type === 'SET_PAUSED') {
       await chrome.storage.local.set({ paused: !!message.paused });
       if (!message.paused) void poll();
+      return { ok: true };
+    }
+    if (message.type === 'SET_WATCH') {
+      await chrome.storage.local.set({ watch: !!message.watch });
+      void poll();
       return { ok: true };
     }
     if (message.type === 'STATUS') {
@@ -291,7 +302,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (['submitted', 'waiting_for_user', 'failed'].includes(message.stage)) {
         const canary = await chrome.storage.local.get(['canaryCompleted', 'canaryFailed']);
         await chrome.storage.local.set(HireRadarBatchPolicy.outcome(canary, message.stage));
-        void poll();
+        const { watch } = await stored();
+        // Leave the confirmation page on screen for a moment while watching.
+        if (watch === false) void poll(); else setTimeout(() => void poll(), 6000);
       }
       return { ok: true };
     }

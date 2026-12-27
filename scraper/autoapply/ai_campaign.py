@@ -140,17 +140,34 @@ def fetch_board(target: dict) -> list[dict]:
     return parse_board(target, r.json())
 
 
-def eligible(jobs: list[dict]) -> list[dict]:
+_BAY = re.compile(
+    r"san francisco|\bsf\b|bay area|south san|santa clara|palo alto|mountain view|sunnyvale|menlo park|san jose"
+    r"|redwood city|san mateo|cupertino|oakland|berkeley|burlingame|foster city|fremont|milpitas|san carlos|emeryville"
+    r"|silicon valley|los altos|los gatos|campbell, ca|belmont, ca|san bruno|pleasanton", re.I)
+_NYC = re.compile(r"new york|\bnyc?\b|manhattan|brooklyn", re.I)
+_REMOTE = re.compile(r"\bremote\b", re.I)
+
+
+def location_ok(location: str | None, priority: int) -> bool:
+    """Bay Area for everyone; New York or US-remote only at the main companies."""
     from db import is_us_location
+    loc = location or ""
+    if _BAY.search(loc):
+        return True
+    return priority <= 2 and bool(_NYC.search(loc) or (_REMOTE.search(loc) and is_us_location(loc)))
+
+
+def eligible(jobs: list[dict], priority: int = 1) -> list[dict]:
     best = {}
-    for j in jobs:
-        if not title_ok(j["title"]) or not is_us_location(j.get("location")):
+    # Bay Area postings first, so the same role in two offices keeps the local one.
+    for j in sorted(jobs, key=lambda j: not _BAY.search(j.get("location") or "")):
+        if not title_ok(j["title"]) or not location_ok(j.get("location"), priority):
             continue
         years = required_years(j.get("text", ""))
         if years > MAX_YEARS:
             continue
         key = re.sub(r"\W+", " ", j["title"].lower()).strip()  # same role in several offices = one application
-        best.setdefault(key, {**j, "years": years, "score": score(j["title"])})
+        best.setdefault(key, {**j, "years": years, "score": score(j["title"]) + (4 if _BAY.search(j.get("location") or "") else 0)})
     return sorted(best.values(), key=lambda j: -j["score"])
 
 
@@ -179,7 +196,7 @@ def choose(boards: list[tuple[dict, list[dict]]], used: dict[str, int], seen_url
 # ------------------------------------------------------------ profile safety
 
 _QA_MARKERS = ("northstar cloud", "campus event planner")
-_PERSONAL = re.compile(r"personally completed", re.I)
+_PERSONAL = re.compile(r"personally completed|arbitrat", re.I)
 
 
 def profile_problems(row: dict) -> tuple[list[str], list[str]]:
@@ -202,14 +219,33 @@ def profile_problems(row: dict) -> tuple[list[str], list[str]]:
     for q, a in custom.items():
         if "graduat" in q.lower() and str(a).lower() not in resume:
             bad.append(f'Saved answer for "{q[:60]}" is "{a}", which is not on your resume.')
-    if any(_PERSONAL.search(str(q)) for q in custom):
+    if any("personally completed" in str(q).lower() for q in custom):
         bad.append('A saved answer certifies you "personally completed" the application. Automation cannot say that for you.')
     gpa = str(row.get("education_gpa") or "")
-    if gpa and gpa not in resume:
+    digits = lambda s: re.sub(r"\D", "", str(s or ""))[-10:]
+    if resume and digits(row.get("phone")) and digits(row.get("phone")) not in digits_all(resume):
+        bad.append("The saved phone number is not the one on your resume.")
+    if resume and (row.get("email") or "").lower() not in resume:
+        bad.append(f'The saved email "{row.get("email")}" is not the one on your resume.')
+    link = (row.get("linkedin_url") or "").lower().rstrip("/").split("/in/")
+    if resume and row.get("linkedin_url") and (len(link) != 2 or f"linkedin.com/in/{link[1]}" not in resume):
+        bad.append("The saved LinkedIn link is not the one on your resume.")
+    if gpa and gpa not in resume and custom.get("__fact:gpa_confirmed") != "Yes":
         warn.append(f"GPA {gpa} is not on your resume. Confirm it or clear it.")
     if str(custom.get("__fact:production_ai_agent_experience", "")).lower() == "yes":
         warn.append('You answer "Yes" to production AI agent experience. Confirm that is true.')
     return bad, warn
+
+
+def digits_all(text: str) -> str:
+    return re.sub(r"\D", "", text)
+
+
+def same_resume(saved: str, attached: str) -> bool:
+    """Is the PDF that gets attached the resume the answers were based on?"""
+    words = lambda t: set(re.findall(r"[a-z]{4,}", (t or "").lower()))
+    a, b = words(saved), words(attached)
+    return bool(a and b) and len(a & b) / len(a | b) >= 0.9
 
 
 def needs_a_person(fields: list[dict]) -> bool:
@@ -351,7 +387,7 @@ def scan(config: dict) -> list[tuple[dict, list[dict]]]:
     boards = []
     for t in config["targets"]:
         try:
-            boards.append((t, eligible(fetch_board(t))))
+            boards.append((t, eligible(fetch_board(t), t["priority"])))
         except Exception as e:
             print(f"  could not read {t['name']}: {type(e).__name__}")
         time.sleep(0.5)
@@ -363,6 +399,10 @@ def one_round(args, config) -> None:
     user = find_user(client, args.user)
     row = client.table("user_profiles").select("*").eq("user_id", user).single().execute().data
     bad, warn = profile_problems(row)
+    if row.get("resume_url"):
+        from resume_text import extract_resume_text
+        if not same_resume(row.get("resume_text"), extract_resume_text(row["resume_url"])):
+            bad.append("The resume PDF in the app is not your current one. Upload it under Settings > Profile.")
     for w in warn:
         print("CHECK:", w)
     for b in bad:

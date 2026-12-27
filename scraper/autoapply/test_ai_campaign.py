@@ -39,6 +39,15 @@ class Choosing(unittest.TestCase):
                 {"title": "Backend Engineer", "location": "London, UK", "url": "c", "text": ""}]
         self.assertEqual([j["url"] for j in c.eligible(rows)], ["a"])
 
+    def test_locations(self):
+        for loc in ("San Francisco", "SF Office", "Palo Alto, CA", "London | San Francisco"):
+            self.assertTrue(c.location_ok(loc, 3), loc)
+        for loc in ("New York City", "Remote - US", "Remote"):
+            self.assertTrue(c.location_ok(loc, 2), loc)
+            self.assertFalse(c.location_ok(loc, 3), loc)
+        for loc in ("Seattle, WA", "London", "Remote - Germany", "Toronto", "", None):
+            self.assertFalse(c.location_ok(loc, 1), loc)
+
     def test_caps_turns_and_seen(self):
         boards = [(target("OpenAI", cap=5, priority=1), [job(i) for i in range(20)]),
                   (target("Mercor"), [job(100 + i) for i in range(9)]),
@@ -82,7 +91,8 @@ class Boards(unittest.TestCase):
 
 
 class Profile(unittest.TestCase):
-    good = {"resume_url": "u", "resume_text": "Aug. 2022 - May 2026 Software Engineer Palo Alto  Networks",
+    good = {"resume_url": "u", "phone": "540-282-0000", "email": "a@emu.edu", "linkedin_url": "https://linkedin.com/in/abe",
+            "resume_text": "540-282-0000 a@emu.edu linkedin.com/in/abe Aug. 2022 - May 2026 Software Engineer Palo Alto  Networks",
             "current_company": "Palo Alto Networks", "education_graduation_date": "May 2026", "custom_answers": {}}
 
     def test_good(self):
@@ -93,6 +103,15 @@ class Profile(unittest.TestCase):
             "education_graduation_date": "May 2028", "proud_project": "A campus event planner",
             "custom_answers": {"expected graduation": "May 2028", "I have personally completed this": "Yes"}})
         self.assertEqual((len(bad), len(warn)), (6, 1))
+        bad, _ = c.profile_problems({**self.good, "phone": "14087534000", "email": "x@y.z", "linkedin_url": "https:linkdein/johndowe"})
+        self.assertEqual(len(bad), 3)
+
+    def test_confirmed_gpa_and_resume_match(self):
+        row = {**self.good, "education_gpa": "3.6", "custom_answers": {"__fact:gpa_confirmed": "Yes"}}
+        self.assertEqual(c.profile_problems(row), ([], []))
+        self.assertTrue(c.same_resume("alpha bravo charlie", "Charlie  Bravo\nalpha"))
+        self.assertFalse(c.same_resume("alpha bravo charlie", "alpha delta"))
+        self.assertFalse(c.same_resume("alpha", ""))
 
 
 class FakeQuery:

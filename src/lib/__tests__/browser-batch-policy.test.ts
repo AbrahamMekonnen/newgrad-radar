@@ -3,11 +3,15 @@ const policy = require('../../../extension/batch-policy.js');
 
 describe('browser batch canary policy', () => {
   it('keeps the requested parallel capacity during a campaign', () => {
-    expect(policy.capacity({ canaryCompleted: 0 }, 7)).toBe(7);
-    expect(policy.capacity({ canaryCompleted: 4 }, 7)).toBe(7);
+    expect(policy.capacity({ watch: false, canaryCompleted: 0 }, 7)).toBe(7);
+    expect(policy.capacity({ watch: false, canaryCompleted: 4 }, 7)).toBe(7);
+  });
+  it('shows one application at a time unless watch mode is turned off', () => {
+    expect(policy.capacity({}, 7)).toBe(1);
+    expect(policy.capacity({ watch: true }, 7)).toBe(1);
   });
   it('isolates one application failure without stopping the cohort', () => {
-    const failed = policy.outcome({ canaryCompleted: 2 }, 'failed');
+    const failed = policy.outcome({ watch: false, canaryCompleted: 2 }, 'failed');
     expect(failed.canaryFailed).toBe(false);
     expect(failed.failedCount).toBe(1);
     expect(policy.capacity(failed, 7)).toBe(7);
