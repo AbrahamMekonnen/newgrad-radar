@@ -1,6 +1,7 @@
 (function(root,factory){const api=factory();if(typeof module!=='undefined'&&module.exports)module.exports=api;root.HireRadarBatchPolicy=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
   const capacity = (state = {}, maximum = 7) => {
-    return maximum;
+    // Watch mode (the default): one visible application at a time.
+    return state.watch === false ? maximum : 1;
   };
   const outcome = (state = {}, stage) => stage === 'failed'
     ? { ...state, canaryFailed: false, failedCount: Number(state.failedCount || 0) + 1 }

@@ -116,6 +116,11 @@ export async function POST(request: NextRequest) {
     // never see the question being answered.
     const question = [f.section, f.label].filter(Boolean).join(' ');
     const q = norm(question);
+    // Automation cannot truthfully certify that a person filled this in by hand.
+    if (/personally completed/.test(q)) { unresolved.push(f); continue; }
+    // A binding agreement and a pay figure are the candidate's own decisions.
+    if (/arbitrat/.test(q)) { unresolved.push(f); continue; }
+    if (/salary|compensation|pay expectation|expected pay/.test(q) && fact('salary_policy') === 'ask') { unresolved.push(f); continue; }
     const policy = classifyApplicationQuestion(question);
     const saved = findSavedAnswer(custom, question, f) || findSavedAnswer(custom, f.label, f);
     if (pick(f, saved, 'saved', 'Matched a previously confirmed answer')) continue;
@@ -177,12 +182,6 @@ export async function POST(request: NextRequest) {
       if (pick(f, fact('privacy_acknowledgement') || soleAcknowledgement,
         fact('privacy_acknowledgement') ? 'saved' : 'authorization',
         'Applied the saved or sole required privacy acknowledgement')) continue;
-    }
-    if (/arbitrat/.test(q)) {
-      const soleAcknowledgement = optionLabels(f).length === 1 ? optionLabels(f)[0] : f.type === 'checkbox' ? 'Yes' : null;
-      if (pick(f, soleAcknowledgement || fact('arbitration_acknowledgement'),
-        fact('arbitration_acknowledgement') ? 'saved' : 'authorization',
-        'Applied the saved or sole required arbitration acknowledgement')) continue;
     }
     if (/ai notetaker|notetaker.*transcrib|transcrib.*interview/.test(q)
       && pick(f, fact('ai_notetaker_consent') || 'No',

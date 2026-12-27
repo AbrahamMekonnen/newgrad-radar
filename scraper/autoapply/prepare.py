@@ -93,6 +93,9 @@ def prepare_application(job: dict, profile) -> dict:
     salary_info = market_salary(job, profile)
     for resolved_field in res["resolved"]:
         if resolved_field.category == "salary":
+            if (getattr(profile, "custom_answers", None) or {}).get("__fact:salary_policy") == "ask":
+                resolved_field.value, resolved_field.source = "", "user_needed"
+                continue
             resolved_field.value = salary_answer(
                 resolved_field.label, resolved_field.type, salary_info, profile
             )
