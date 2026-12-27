@@ -117,7 +117,7 @@ export async function POST(request: NextRequest) {
     const question = [f.section, f.label].filter(Boolean).join(' ');
     const q = norm(question);
     // Automation cannot truthfully certify that a person filled this in by hand.
-    if (/personally completed/.test(q)) { unresolved.push(f); continue; }
+    if (/personally completed|my own (?:experience|thinking|words|work)/.test(q)) { unresolved.push(f); continue; }
     // A binding agreement and a pay figure are the candidate's own decisions.
     if (/arbitrat/.test(q)) { unresolved.push(f); continue; }
     if (/salary|compensation|pay expectation|expected pay/.test(q) && fact('salary_policy') === 'ask') { unresolved.push(f); continue; }
