@@ -368,58 +368,74 @@ def own_words(fields: list[dict]) -> list[dict]:
             for f in fields or []]
 
 
-def queue_and_prepare(client, user: str, picks, submit: bool) -> None:
+def queue_and_prepare(client, user: str, picks, submit: bool, open_all: bool = False) -> None:
     from prepare_worker import _prepare_with_retries, build_profile
     from radar import generate_job_id
     profile = build_profile(client, user)
     profile.auto_submit = False  # each job below decides for itself
     companies = {t["slug"]: {"ats_token": t["token"]} for t, _ in picks}
     for n, (target, job) in enumerate(picks, 1):
-        print(f"  [{n}/{len(picks)}] {target['name']}: {job['title']} ... (usually under a minute)", flush=True)
-        auto = submit and target.get("mode") != "review"
-        existing = (client.table("jobs").select("id").eq("url", job["url"]).limit(1).execute().data) or []
-        job_id = existing[0]["id"] if existing else generate_job_id(target["slug"], job["title"], job["url"])
-        client.table("jobs").upsert({
-            "id": job_id, "company_slug": target["slug"], "company_name": target["name"],
-            "title": job["title"], "location": job.get("location") or "", "url": job["url"],
-            "tier": "ai", "source": target["ats"], "ats_type": target["ats"], "is_active": True,
-        }, on_conflict="id").execute()
-        # 'legacy' is never claimed by the extension, so review items stay put.
-        fields = {"user_id": user, "job_id": job_id, "job_title": job["title"],
-                  "company_slug": target["slug"], "company_name": target["name"], "job_url": job["url"],
-                  "ats_type": target["ats"], "priority": 1, "status": "processing",
-                  "created_at": dt.datetime.now(dt.timezone.utc).isoformat(),  # newest first in the inbox
-                  "prepared_data": None, "needs_user": None, "ready_pct": None, "prepare_log": None,
-                  "authorization_source": "standing_rule" if auto else "legacy",
-                  "answers": {"campaign": CAMPAIGN, "submit_after_prepare": auto}}
-        mine = (client.table("autoapply_job_queue").select("id,status").eq("user_id", user)
-                .eq("job_id", job_id).limit(1).execute().data) or []
-        if mine:
-            if mine[0]["status"] in ("submitted", "applied"):
-                continue
-            row = client.table("autoapply_job_queue").update(fields).eq("id", mine[0]["id"]).execute().data[0]
-        else:
-            row = client.table("autoapply_job_queue").insert(fields).execute().data[0]
-        _prepare_with_retries(client, companies, row, copy.deepcopy(profile))
-        done = (client.table("autoapply_job_queue").select("status,prepared_data")
-                .eq("id", row["id"]).single().execute().data) or {}
-        status = done.get("status")
-        ready = done.get("prepared_data")
-        if status in ("prepared", "submit_requested") and for_later_grads(ready):
-            client.table("autoapply_job_queue").update(
-                {"status": "skipped", "authorization_source": "legacy"}).eq("id", row["id"]).execute()
-            print("      skipped: only for later graduates", flush=True)
-            continue
-        if target.get("mode") == "review" and ready:
-            ready = own_words(ready)
-            client.table("autoapply_job_queue").update({"prepared_data": ready, "needs_user": [
-                f for f in ready if f.get("required") and f.get("source") == "user_needed"]}).eq("id", row["id"]).execute()
-        if auto and status == "submit_requested" and needs_a_person(done.get("prepared_data")):
-            client.table("autoapply_job_queue").update(
-                {"status": "prepared", "authorization_source": "legacy"}).eq("id", row["id"]).execute()
-            status = "prepared (you must certify this one yourself)"
-        label = {"submit_requested": "ready, Chrome will open it for you to check", "prepared": "waiting for your review"}
-        print(f"      {label.get(status, status)}", flush=True)
+        try:
+            _one_pick(client, user, companies, profile, n, len(picks), target, job, submit, open_all,
+                      _prepare_with_retries, generate_job_id)
+        except Exception as e:  # one bad posting never stops the rest
+            print(f"      skipped: {type(e).__name__}: {str(e)[:120]}", flush=True)
+
+
+def _one_pick(client, user, companies, profile, n, total, target, job, submit, open_all,
+              _prepare_with_retries, generate_job_id) -> None:
+    print(f"  [{n}/{total}] {target['name']}: {job['title']} ... (usually under a minute)", flush=True)
+    auto = submit and target.get("mode") != "review"
+    existing = (client.table("jobs").select("id").eq("url", job["url"]).limit(1).execute().data) or []
+    job_id = existing[0]["id"] if existing else generate_job_id(target["slug"], job["title"], job["url"])
+    client.table("jobs").upsert({
+        "id": job_id, "company_slug": target["slug"], "company_name": target["name"],
+        "title": job["title"], "location": job.get("location") or "", "url": job["url"],
+        "tier": "ai", "source": target["ats"], "ats_type": target["ats"], "is_active": True,
+    }, on_conflict="id").execute()
+    # 'legacy' is never claimed by the extension, so review items stay put.
+    fields = {"user_id": user, "job_id": job_id, "job_title": job["title"],
+              "company_slug": target["slug"], "company_name": target["name"], "job_url": job["url"],
+              "ats_type": target["ats"], "priority": 1, "status": "processing",
+              "created_at": dt.datetime.now(dt.timezone.utc).isoformat(),  # newest first in the inbox
+              "prepared_data": None, "needs_user": None, "ready_pct": None, "prepare_log": None,
+              "authorization_source": "standing_rule" if auto else "legacy",
+              "answers": {"campaign": CAMPAIGN, "submit_after_prepare": auto}}
+    mine = (client.table("autoapply_job_queue").select("id,status").eq("user_id", user)
+            .eq("job_id", job_id).limit(1).execute().data) or []
+    if mine:
+        if mine[0]["status"] in ("submitted", "applied"):
+            return
+        row = client.table("autoapply_job_queue").update(fields).eq("id", mine[0]["id"]).execute().data[0]
+    else:
+        row = client.table("autoapply_job_queue").insert(fields).execute().data[0]
+    _prepare_with_retries(client, companies, row, copy.deepcopy(profile))
+    done = (client.table("autoapply_job_queue").select("status,prepared_data")
+            .eq("id", row["id"]).single().execute().data) or {}
+    status = done.get("status")
+    ready = done.get("prepared_data")
+    if status in ("prepared", "submit_requested") and for_later_grads(ready):
+        client.table("autoapply_job_queue").update(
+            {"status": "skipped", "authorization_source": "legacy"}).eq("id", row["id"]).execute()
+        print("      skipped: only for later graduates", flush=True)
+        return
+    if target.get("mode") == "review" and ready:
+        ready = own_words(ready)
+        client.table("autoapply_job_queue").update({"prepared_data": ready, "needs_user": [
+            f for f in ready if f.get("required") and f.get("source") == "user_needed"]}).eq("id", row["id"]).execute()
+    if open_all and target.get("mode") != "review" and status in ("prepared", "submit_requested"):
+        # Everything opens and fills in the browser, complete or not. The user
+        # finishes what is blank and is the only one who presses Submit.
+        client.table("autoapply_job_queue").update(
+            {"status": "waiting_for_browser", "authorization_source": "standing_rule", "priority": 7}
+        ).eq("id", row["id"]).execute()
+        status = "ready, your browser will fill it in"
+    elif auto and status == "submit_requested" and needs_a_person(done.get("prepared_data")):
+        client.table("autoapply_job_queue").update(
+            {"status": "prepared", "authorization_source": "legacy"}).eq("id", row["id"]).execute()
+        status = "prepared (you must certify this one yourself)"
+    label = {"submit_requested": "ready, Chrome will open it for you to check", "prepared": "waiting for your review"}
+    print(f"      {label.get(status, status)}", flush=True)
 
 
 # ------------------------------------------------------------------------ CLI
@@ -430,14 +446,25 @@ def load_targets() -> dict:
 
 def scan(config: dict) -> list[tuple[dict, list[dict]]]:
     print(f"Checking {len(config['targets'])} companies for open roles (1-2 minutes)...", flush=True)
+    from concurrent.futures import ThreadPoolExecutor
+
+    def read(t):
+        for wait in (0, 5):  # one retry: a busy board is not a closed one
+            time.sleep(wait)
+            try:
+                return t, eligible(fetch_board(t), t["priority"]), None
+            except Exception as e:
+                error = e
+        return t, [], error
+
     boards = []
-    for t in config["targets"]:
-        try:
-            boards.append((t, eligible(fetch_board(t), t["priority"])))
-        except Exception as e:
-            code = getattr(getattr(e, "response", None), "status_code", "")
-            print(f"  could not read {t['name']}: {type(e).__name__} {code}")
-        time.sleep(0.5)
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        for t, jobs, error in pool.map(read, config["targets"]):
+            if error:
+                code = getattr(getattr(error, "response", None), "status_code", "")
+                print(f"  could not read {t['name']}: {type(error).__name__} {code}")
+            else:
+                boards.append((t, jobs))
     return boards
 
 
@@ -464,8 +491,8 @@ def one_round(args, config) -> None:
         if bad:
             raise SystemExit("Stopped: fix the profile first, so no wrong facts go out.")
         waiting = old_claimable(client, user)
-        if args.submit and waiting:
-            raise SystemExit(f"Stopped: {len(waiting)} old applications would also be sent. Run park-old first.")
+        if (args.submit or args.open) and waiting:
+            raise SystemExit(f"Stopped: {len(waiting)} old applications would also open. Run park-old first.")
     used, seen, today = history(client, user, config["targets"], config["defaults"])
     limit = max(0, args.limit - today)
     picks = choose(scan(config), used, seen, limit, config["defaults"])
@@ -478,7 +505,7 @@ def one_round(args, config) -> None:
         print(f"  {h['name']}: {h['note']} {h['url']}")
     if args.command == "run" and picks:
         print()
-        queue_and_prepare(client, user, picks, args.submit)
+        queue_and_prepare(client, user, picks, args.submit, args.open)
 
 
 def main() -> None:
@@ -487,6 +514,7 @@ def main() -> None:
     ap.add_argument("--user")
     ap.add_argument("--limit", type=int, default=DAILY_LIMIT, help="most applications per 24 hours")
     ap.add_argument("--submit", action="store_true", help="open complete applications in Chrome for you to check and submit")
+    ap.add_argument("--open", action="store_true", help="fill every prepared form in the browser and leave it open for you")
     ap.add_argument("--loop", action="store_true", help="repeat every 3 hours")
     args = ap.parse_args()
     import logging

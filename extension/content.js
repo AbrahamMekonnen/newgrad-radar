@@ -528,7 +528,7 @@
       // not expose documentId targeting. Verify the live control after React
       // has had two render frames rather than treating a missing bridge reply
       // as an immediate field failure.
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await wait(60); // not an animation frame: background tabs never get one
       return String(element.value) === String(inputValue);
     }
     return true;
