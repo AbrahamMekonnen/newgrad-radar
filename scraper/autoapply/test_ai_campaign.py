@@ -63,6 +63,12 @@ class Choosing(unittest.TestCase):
         self.assertEqual(len(seen), 4)
 
 
+    def test_old_test_runs_do_not_use_up_the_limit(self):
+        row = {"company_name": "xAI", "job_url": "u", "status": "submitted", "answers": None,
+               "submitted_at": "2026-10-04T07:06:49+00:00", "created_at": "2026-10-04T07:00:00+00:00"}
+        used, seen, _ = c.count_history([row], [], {**D, "ignore_sent_before": "2026-10-05"}, NOW)
+        self.assertEqual((used, seen), ({}, {"u"}))
+
 class Boards(unittest.TestCase):
     def test_parse(self):
         g = c.parse_board({"ats": "greenhouse", "token": "xai"}, {"jobs": [

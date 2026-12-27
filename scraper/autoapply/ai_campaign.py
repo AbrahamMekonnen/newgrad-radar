@@ -272,6 +272,9 @@ def count_history(queue: list[dict], targets: list[dict], defaults: dict, now):
             today += 1
         key = norm(r.get("company_name"))
         recent = sent and now - when(sent) < dt.timedelta(days=windows.get(key, defaults["window_days"]))
+        # Early test runs do not use up a company's limit, but their postings stay in `seen`.
+        if sent and sent[:10] < defaults.get("ignore_sent_before", ""):
+            recent = False
         if recent or (ours and not sent and r["status"] in LIVE):
             used[key] = used.get(key, 0) + 1
     return used, seen, today

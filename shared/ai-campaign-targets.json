@@ -1,7 +1,8 @@
 {
  "defaults": {
   "cap": 3,
-  "window_days": 90
+  "window_days": 90,
+  "ignore_sent_before": "2026-10-05"
  },
  "targets": [
   {
