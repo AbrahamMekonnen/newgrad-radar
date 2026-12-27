@@ -653,11 +653,13 @@ def resolve(questions: list[dict], p: Profile) -> dict:
         gfields = q.get("fields", []) or [{}]
         initial_name = gfields[0].get("name", "")
         cat = q.get("default_category") or _category(label, initial_name)
-        # Greenhouse exposes file and manual-text alternatives. Prefer text when
-        # we have extracted resume content, and always use text for AI cover letters.
+        # Greenhouse exposes file and manual-text alternatives. Attach the real
+        # resume PDF whenever there is one; use text for AI cover letters.
         gf = gfields[0]
         if cat == "cover_letter":
             gf = next((item for item in gfields if item.get("type") != "input_file"), gf)
+        elif cat == "resume" and p.resume_url:
+            gf = next((item for item in gfields if item.get("type") == "input_file"), gf)
         elif cat == "resume" and p.resume_text:
             gf = next((item for item in gfields if item.get("type") != "input_file"), gf)
         name = gf.get("name", "")
