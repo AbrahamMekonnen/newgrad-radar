@@ -46,6 +46,16 @@ export async function POST(request: NextRequest) {
   const { id, all } = await request.json().catch(() => ({}));
 
   const db = admin();
+  // A filled form is already waiting in a tab. Queueing it again would detach
+  // that tab, and the extension opens only one form at a time.
+  if (id && !all) {
+    const { data: open } = await db.from('autoapply_job_queue').select('id')
+      .eq('id', id).eq('user_id', user.id).eq('status', 'waiting_for_user').maybeSingle();
+    if (open) {
+      return NextResponse.json({ queued: 0, alreadyOpen: true,
+        message: 'This form is already open in another tab. Check it and press Submit there, or close that tab to start over.' });
+    }
+  }
   let q = db.from('autoapply_job_queue')
     .update({
       status: 'waiting_for_browser',
@@ -56,7 +66,7 @@ export async function POST(request: NextRequest) {
       browser_device_id: null, browser_lease_id: null, browser_lease_expires_at: null,
     })
     .eq('user_id', user.id)
-    .in('status', all ? ['prepared'] : ['prepared', 'waiting_for_user']);
+    .eq('status', 'prepared');
   q = all ? q : q.eq('id', id);
   if (!all && !id) return NextResponse.json({ error: 'id or all required' }, { status: 400 });
 
