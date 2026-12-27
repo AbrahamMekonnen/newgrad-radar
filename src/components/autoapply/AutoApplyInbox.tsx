@@ -251,7 +251,7 @@ export function AutoApplyInbox({ embedded = false }: { embedded?: boolean }) {
               <button
                 onClick={() => submit({ all: true }, readyIds())}
                 className="text-sm font-medium px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white">
-                Submit all ({readyIds().length})
+                Open all, one at a time ({readyIds().length})
               </button>
             )}
             <a href="/settings/auto-apply" className="text-sm font-medium text-indigo-600 dark:text-indigo-400">
@@ -277,7 +277,7 @@ export function AutoApplyInbox({ embedded = false }: { embedded?: boolean }) {
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
             </svg>
-            Preparing or submitting in the background - results will appear here automatically.
+            Preparing or opening a form - results will appear here automatically.
           </p>
         )}
       </header>
@@ -319,7 +319,7 @@ export function AutoApplyInbox({ embedded = false }: { embedded?: boolean }) {
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-gray-100 text-gray-700 dark:bg-slate-700 dark:text-gray-200">
-                    {(app.status || 'pending').replace('_', ' ')}
+                    {app.status === 'waiting_for_user' ? 'not sent yet' : (app.status || 'pending').replace(/_/g, ' ')}
                   </span>
                   <span className={cn('text-xs px-2 py-0.5 rounded-full font-medium',
                     app.ready_pct >= 80 ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400'
@@ -428,7 +428,7 @@ export function AutoApplyInbox({ embedded = false }: { embedded?: boolean }) {
                         })}
                       </div>
                       <Button onClick={() => completeAndSubmit(app, needs)} className="mt-3 text-sm">
-                        Complete &amp; submit
+                        Save answers &amp; open form
                       </Button>
                     </div>
                   )}
@@ -448,6 +448,11 @@ export function AutoApplyInbox({ embedded = false }: { embedded?: boolean }) {
                   {(retryable || unavailable) && (
                     <p className="text-sm text-red-600 dark:text-red-400">
                       Preparation needs attention{app.prepare_log?.detail ? ': ' + app.prepare_log.detail : '.'}
+                    </p>
+                  )}
+                  {app.status === 'waiting_for_user' && (
+                    <p className="text-sm text-amber-700 dark:text-amber-300">
+                      Not sent yet. The form is open in another tab: check it, fill in anything missing, and press Submit there.
                     </p>
                   )}
                   {/* Actions */}
@@ -471,13 +476,13 @@ export function AutoApplyInbox({ embedded = false }: { embedded?: boolean }) {
                     ) : (
                       <Button disabled={needs.length > 0}
                         onClick={() => submit({ id: app.id }, [app.id])} className="text-sm">
-                        {needs.length > 0 ? 'Complete required answers first' : 'Submit for me'}
+                        {needs.length > 0 ? 'Complete required answers first' : app.status === 'waiting_for_user' ? 'Open the form again' : 'Open & fill the form'}
                       </Button>
                     )}
                     {!browserRequired && (
                       <a href={app.job_url} target="_blank" rel="noopener noreferrer"
                          className="px-4 py-2 rounded-lg border border-gray-300 dark:border-slate-600 hover:bg-gray-50 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-200 text-sm font-medium">
-                        Open application
+                        View job post
                       </a>
                     )}
                     {!completed && (
@@ -488,7 +493,7 @@ export function AutoApplyInbox({ embedded = false }: { embedded?: boolean }) {
                     <Button onClick={() => setStatus(app.id, 'skipped')} variant="ghost" className="text-sm">Skip</Button>
                   </div>
                   <p className="text-xs text-gray-400">
-                    The browser helper submits only after all prepared fields and browser validation pass. The card moves to Submitted only after the ATS displays a verified success page.
+                    Nothing is sent from this page. The form opens in its own tab and fills in; you check it and press Submit there. This card moves to Submitted once the company confirms it.
                   </p>
                 </div>
               )}

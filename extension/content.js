@@ -1554,7 +1554,9 @@
         }, true);
       }
       const completed = new Set();
-      const preparedLedger = ATS?.createFieldLedger?.(1);
+      const preparedLedger = ATS?.createFieldLedger?.(2);
+      const startedAt = Date.now();
+      let openedForm = false;
       if (data.browserWorker) await send({
         type: 'PROGRESS', stage: 'filling',
         detail: { total: fields.length, detail: JSON.stringify({ message: 'Form planning started.', fields: fields.length,
@@ -1613,6 +1615,13 @@
             } catch (error) {
               banner(error.message || 'Could not update the submitted status.', true);
             }
+            return;
+          }
+          // Modern ATS pages draw the form after the page itself has loaded. Do not
+          // spend an attempt on controls that do not exist yet.
+          if (fields.length && !fields.some((field) => findField(field)) && Date.now() - startedAt < 20000) {
+            banner('HireRadar is waiting for the application form to load...');
+            if (!openedForm && Date.now() - startedAt > 1500) openedForm = openApplicationForm();
             return;
           }
           for (const [fieldIndex, field] of fields.entries()) {

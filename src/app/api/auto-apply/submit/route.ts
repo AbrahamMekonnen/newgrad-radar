@@ -52,9 +52,11 @@ export async function POST(request: NextRequest) {
       execution_channel: 'user_browser',
       // This authenticated Submit action is explicit authorization for the browser worker.
       authorization_source: 'direct_click',
+      // Detach any earlier tab so closing it cannot cancel this new request.
+      browser_device_id: null, browser_lease_id: null, browser_lease_expires_at: null,
     })
     .eq('user_id', user.id)
-    .eq('status', 'prepared');
+    .in('status', all ? ['prepared'] : ['prepared', 'waiting_for_user']);
   q = all ? q : q.eq('id', id);
   if (!all && !id) return NextResponse.json({ error: 'id or all required' }, { status: 400 });
 
@@ -70,9 +72,9 @@ export async function POST(request: NextRequest) {
     queued,
     triggered,
     message: queued === 0
-      ? 'Nothing to submit.'
+      ? 'Nothing to open.'
       : triggered
         ? `Checking ${queued} applications — hosted forms return here ready for browser review and submission.`
-        : `Queued ${queued} for the next submit pass.`,
+        : `Opening ${queued === 1 ? 'the form' : queued + ' forms, one at a time'} in your browser. Nothing is sent until you press Submit there.`,
   });
 }
