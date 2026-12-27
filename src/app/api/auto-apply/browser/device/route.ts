@@ -13,10 +13,17 @@ const hash = (value: string) => createHash('sha256').update(value).digest('hex')
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
-  'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-HireRadar-Version',
   'Cache-Control': 'no-store',
 };
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: cors });
+
+// Extensions before 0.22 pressed Submit themselves. Only versions that leave the
+// final Submit to the user may receive an application.
+function leavesSubmitToUser(version: string | null) {
+  const [major = 0, minor = 0] = String(version || '').split('.').map(Number);
+  return major > 0 || minor >= 22;
+}
 
 async function deviceFor(request: NextRequest) {
   const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
@@ -59,6 +66,9 @@ export async function GET(request: NextRequest) {
   const db = admin();
   await db.from('autoapply_browser_devices').update({ last_seen_at: new Date().toISOString() }).eq('id', device.id);
   if (device.paused) return json({ paused: true, job: null });
+  if (!leavesSubmitToUser(request.headers.get('x-hireradar-version'))) {
+    return json({ paused: true, job: null, error: 'Update the HireRadar extension.' });
+  }
 
   const { data, error } = await db.rpc('claim_browser_autoapply_job', {
     p_user_id: device.user_id, p_device_id: device.id, p_lease_minutes: 10,
@@ -91,7 +101,7 @@ export async function PATCH(request: NextRequest) {
   const device = await deviceFor(request);
   if (!device) return json({ error: 'Unpaired browser' }, 401);
   const { id, leaseId, stage, detail, filled, total, extensionVersion, runId } = await request.json().catch(() => ({}));
-  const allowed = ['tab_opened', 'filling', 'waiting_for_user', 'submit_started', 'submitted', 'failed'];
+  const allowed = ['tab_opened', 'filling', 'waiting_for_user', 'submit_started', 'submitted', 'failed', 'closed_by_user'];
   if (!id || !leaseId || !allowed.includes(stage)) return json({ error: 'Invalid progress report' }, 400);
   const db = admin();
   const { data: row } = await db.from('autoapply_job_queue')
@@ -162,6 +172,14 @@ export async function PATCH(request: NextRequest) {
   const status = stage === 'waiting_for_user' ? 'waiting_for_user'
     : terminalPostingFailure ? 'expired'
     : stage === 'failed' ? 'waiting_for_browser' : 'browser_filling';
+  if (stage === 'closed_by_user') {
+    // Back to the inbox, and not sendable again until the user asks for it.
+    const { error } = await db.from('autoapply_job_queue').update({
+      status: 'prepared', authorization_source: 'legacy', browser_stage: stage, browser_progress: progress,
+      browser_device_id: null, browser_lease_id: null, browser_lease_expires_at: null,
+    }).eq('id', row.id).eq('browser_lease_id', leaseId);
+    return error ? json({ error: 'Could not update progress' }, 500) : json({ ok: true });
+  }
   const { error } = await db.from('autoapply_job_queue').update({
     status, browser_stage: stage, browser_progress: progress,
     browser_lease_expires_at: stage === 'failed' ? null : new Date(Date.now() + 10 * 60_000).toISOString(),

@@ -30,8 +30,8 @@
    "ats": "greenhouse",
    "token": "spacex",
    "priority": 1,
-   "only": "spacexsi|spacexai|super intelligence|\\bxai\\b",
-   "note": "xAI is now part of SpaceX and hires on its board"
+   "only": "spacexsi|spacexai|super intelligence|\\bxai\\b|\\bcursor\\b|anysphere",
+   "note": "xAI and Cursor are now part of SpaceX and hire on its board"
   },
   {
    "slug": "afterquery",
@@ -53,13 +53,6 @@
    "name": "Mercor",
    "ats": "ashby",
    "token": "mercor",
-   "priority": 2
-  },
-  {
-   "slug": "anysphere",
-   "name": "Anysphere",
-   "ats": "ashby",
-   "token": "cursor",
    "priority": 2
   },
   {

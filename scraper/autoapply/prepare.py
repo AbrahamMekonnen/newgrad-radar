@@ -102,7 +102,10 @@ def prepare_application(job: dict, profile) -> dict:
             resolved_field.source = "market"
 
     # AI-draft the free-text gaps in one call, then fill them in.
-    ai_fields = res["ai_needed"]
+    # Optional boxes ("Please specify", "Additional information") stay empty;
+    # only required questions and cover letters are worth drafting.
+    is_letter = lambda f: "cover letter" in (f.label or "").lower()
+    ai_fields = [f for f in res["ai_needed"] if f.required or is_letter(f)]
     drafts = {}
     if ai_fields:
         try:
@@ -113,6 +116,8 @@ def prepare_application(job: dict, profile) -> dict:
         except Exception:
             drafts = {}
     for r in res["resolved"]:
+        if is_letter(r) and len(str(drafts.get(r.label) or "")) < 120:
+            drafts.pop(r.label, None)
         if r.source == "ai_needed" and drafts.get(r.label):
             r.value, r.source = drafts[r.label], "ai_drafted"
         elif r.source == "ai_needed" and r.required:

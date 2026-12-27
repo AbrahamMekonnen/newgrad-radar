@@ -9,7 +9,7 @@ const api = async (path, options = {}) => {
   if (!state.deviceToken) throw new Error('Browser helper is not connected.');
   const response = await fetch((state.origin || DEFAULT_ORIGIN) + path, {
     ...options,
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.deviceToken, ...(options.headers || {}) },
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.deviceToken, 'X-HireRadar-Version': EXTENSION_VERSION, ...(options.headers || {}) },
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || ('HireRadar returned ' + response.status));
@@ -55,7 +55,7 @@ async function poll() {
     const state = await stored();
     if (!state.deviceToken || state.paused) return;
     const watching = state.watch !== false;
-    if (watching) {
+    {
       // Do not take the screen away from a form that is waiting for the user.
       const open = await chrome.storage.session.get(null);
       if (Object.entries(open).some(([key, job]) => key.startsWith('job:') && job?.waitingForUser)) return;
@@ -163,6 +163,7 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
   if (job) {
     const pending = await chrome.storage.local.get(receiptKey(job));
     if (pending[receiptKey(job)]) void flushPendingReceipts();
+    else if (job.waitingForUser) await report(job, 'closed_by_user', { detail: 'You closed this application without sending it.' }).catch(() => undefined);
     else await report(job, 'failed', { detail: 'ATS tab closed before confirmed submission.' }).catch(() => undefined);
   }
   void poll();

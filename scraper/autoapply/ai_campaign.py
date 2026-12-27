@@ -2,13 +2,14 @@
 
 Runs on the user's own computer. It reads the companies' public job boards, picks
 entry-level engineering roles, respects per-company limits, prepares the answers
-and queues them for the browser extension, which submits from the user's Chrome.
+and queues them for the browser extension, which fills them in the user's Chrome.
+Only the user presses Submit.
 
     python -m autoapply.ai_campaign preview            # show picks, change nothing
     python -m autoapply.ai_campaign check              # is the saved profile safe to send?
     python -m autoapply.ai_campaign park-old           # hold everything queued before this
     python -m autoapply.ai_campaign run                # prepare picks for review
-    python -m autoapply.ai_campaign run --submit       # prepare and let the extension submit
+    python -m autoapply.ai_campaign run --submit       # open complete ones in Chrome; you check and press Submit
     python -m autoapply.ai_campaign run --submit --loop
 
 It never solves CAPTCHAs; the extension stops and asks when one appears.
@@ -353,6 +354,20 @@ def park_old(client, user: str) -> None:
     print(f"Held {len(ids)} old applications. Their previous status is saved in {backup}")
 
 
+def for_later_grads(fields: list[dict]) -> bool:
+    """A required question that only later graduates can truthfully answer yes to."""
+    return any(f.get("required") and re.search(r"confirm.*graduat", str(f.get("label") or ""), re.I)
+               and re.search(r"(?:fall|winter|december) 2026|2027", str(f.get("label") or ""), re.I)
+               and not re.search(r"(?:spring|may|summer) 2026", str(f.get("label") or ""), re.I)
+               for f in fields or [])
+
+
+def own_words(fields: list[dict]) -> list[dict]:
+    """Clear AI drafts at companies that want the applicant's own first draft."""
+    return [{**f, "value": None, "source": "user_needed"} if f.get("source") == "ai_drafted" else f
+            for f in fields or []]
+
+
 def queue_and_prepare(client, user: str, picks, submit: bool) -> None:
     from prepare_worker import _prepare_with_retries, build_profile
     from radar import generate_job_id
@@ -388,11 +403,21 @@ def queue_and_prepare(client, user: str, picks, submit: bool) -> None:
         done = (client.table("autoapply_job_queue").select("status,prepared_data")
                 .eq("id", row["id"]).single().execute().data) or {}
         status = done.get("status")
+        ready = done.get("prepared_data")
+        if status in ("prepared", "submit_requested") and for_later_grads(ready):
+            client.table("autoapply_job_queue").update(
+                {"status": "skipped", "authorization_source": "legacy"}).eq("id", row["id"]).execute()
+            print("      skipped: only for later graduates", flush=True)
+            continue
+        if target.get("mode") == "review" and ready:
+            ready = own_words(ready)
+            client.table("autoapply_job_queue").update({"prepared_data": ready, "needs_user": [
+                f for f in ready if f.get("required") and f.get("source") == "user_needed"]}).eq("id", row["id"]).execute()
         if auto and status == "submit_requested" and needs_a_person(done.get("prepared_data")):
             client.table("autoapply_job_queue").update(
                 {"status": "prepared", "authorization_source": "legacy"}).eq("id", row["id"]).execute()
             status = "prepared (you must certify this one yourself)"
-        label = {"submit_requested": "ready, the extension will submit it", "prepared": "waiting for your review"}
+        label = {"submit_requested": "ready, Chrome will open it for you to check", "prepared": "waiting for your review"}
         print(f"      {label.get(status, status)}", flush=True)
 
 
@@ -460,7 +485,7 @@ def main() -> None:
     ap.add_argument("command", choices=["preview", "check", "park-old", "run"])
     ap.add_argument("--user")
     ap.add_argument("--limit", type=int, default=DAILY_LIMIT, help="most applications per 24 hours")
-    ap.add_argument("--submit", action="store_true", help="let the extension submit complete applications")
+    ap.add_argument("--submit", action="store_true", help="open complete applications in Chrome for you to check and submit")
     ap.add_argument("--loop", action="store_true", help="repeat every 3 hours")
     args = ap.parse_args()
     import logging
