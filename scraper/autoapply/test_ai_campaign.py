@@ -201,6 +201,12 @@ class Queueing(unittest.TestCase):
         self.assertNotEqual(gh._resolve_one("gpa", "s", opts, p, "GPA (Undergraduate)")[0], 1)
         self.assertEqual(gh._resolve_one("data_consent", "s", [{"label": "I acknowledge", "value": 1}], p, "Arbitration Agreement"), (None, "user_needed"))
 
+    def test_greenhouse_gets_the_resume_pdf(self):
+        import greenhouse_adapter as gh
+        q = [{"label": "Resume/CV", "required": True, "fields": [{"name": "resume", "type": "input_file"}, {"name": "resume_text", "type": "textarea"}]}]
+        got = gh.resolve(q, gh.Profile(resume_url="https://x/resume.pdf", resume_text="words"))["resolved"][0]
+        self.assertEqual((got.name, got.value, got.source), ("resume", "https://x/resume.pdf", "file"))
+
     def test_already_submitted_is_untouched(self):
         self.db["jobs"] = [{"id": "j", "url": "https://x/2"}]
         self.db["autoapply_job_queue"] = [{"id": "z", "user_id": "me", "job_id": "j", "status": "submitted",

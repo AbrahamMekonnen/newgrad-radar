@@ -388,6 +388,7 @@ def queue_and_prepare(client, user: str, picks, submit: bool) -> None:
         fields = {"user_id": user, "job_id": job_id, "job_title": job["title"],
                   "company_slug": target["slug"], "company_name": target["name"], "job_url": job["url"],
                   "ats_type": target["ats"], "priority": 1, "status": "processing",
+                  "created_at": dt.datetime.now(dt.timezone.utc).isoformat(),  # newest first in the inbox
                   "prepared_data": None, "needs_user": None, "ready_pct": None, "prepare_log": None,
                   "authorization_source": "standing_rule" if auto else "legacy",
                   "answers": {"campaign": CAMPAIGN, "submit_after_prepare": auto}}
