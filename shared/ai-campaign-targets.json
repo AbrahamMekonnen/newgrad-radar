@@ -1,0 +1,558 @@
+{
+ "defaults": {
+  "cap": 3,
+  "window_days": 90
+ },
+ "targets": [
+  {
+   "slug": "openai-2",
+   "name": "OpenAI",
+   "ats": "ashby",
+   "token": "openai",
+   "priority": 1,
+   "cap": 5,
+   "window_days": 180,
+   "note": "Reported limit: 5 applications per 180 days"
+  },
+  {
+   "slug": "anthropic",
+   "name": "Anthropic",
+   "ats": "greenhouse",
+   "token": "anthropic",
+   "priority": 1,
+   "mode": "review",
+   "note": "Asks candidates to write their own first draft of answers"
+  },
+  {
+   "slug": "xai",
+   "name": "xAI",
+   "ats": "greenhouse",
+   "token": "xai",
+   "priority": 1
+  },
+  {
+   "slug": "afterquery",
+   "name": "AfterQuery",
+   "ats": "ashby",
+   "token": "AfterQuery",
+   "priority": 1,
+   "yc": true
+  },
+  {
+   "slug": "scale-ai",
+   "name": "Scale AI",
+   "ats": "greenhouse",
+   "token": "scaleai",
+   "priority": 2
+  },
+  {
+   "slug": "mercor",
+   "name": "Mercor",
+   "ats": "ashby",
+   "token": "mercor",
+   "priority": 2
+  },
+  {
+   "slug": "anysphere",
+   "name": "Anysphere",
+   "ats": "ashby",
+   "token": "cursor",
+   "priority": 2
+  },
+  {
+   "slug": "perplexity-ai",
+   "name": "Perplexity AI",
+   "ats": "ashby",
+   "token": "Perplexity",
+   "priority": 2
+  },
+  {
+   "slug": "harvey",
+   "name": "Harvey",
+   "ats": "ashby",
+   "token": "harvey",
+   "priority": 2
+  },
+  {
+   "slug": "sierra",
+   "name": "Sierra",
+   "ats": "ashby",
+   "token": "Sierra",
+   "priority": 2
+  },
+  {
+   "slug": "decagon",
+   "name": "Decagon",
+   "ats": "ashby",
+   "token": "decagon",
+   "priority": 2
+  },
+  {
+   "slug": "glean-2",
+   "name": "Glean",
+   "ats": "greenhouse",
+   "token": "gleanwork",
+   "priority": 2
+  },
+  {
+   "slug": "cohere-2",
+   "name": "Cohere",
+   "ats": "ashby",
+   "token": "cohere",
+   "priority": 2
+  },
+  {
+   "slug": "mistral-ai",
+   "name": "Mistral AI",
+   "ats": "ashby",
+   "token": "mistral.ai",
+   "priority": 2
+  },
+  {
+   "slug": "fireworks",
+   "name": "Fireworks AI",
+   "ats": "ashby",
+   "token": "fireworks",
+   "priority": 2
+  },
+  {
+   "slug": "baseten",
+   "name": "Baseten",
+   "ats": "ashby",
+   "token": "baseten",
+   "priority": 2
+  },
+  {
+   "slug": "modal-2",
+   "name": "Modal",
+   "ats": "ashby",
+   "token": "modal",
+   "priority": 2
+  },
+  {
+   "slug": "langchain",
+   "name": "LangChain",
+   "ats": "ashby",
+   "token": "langchain",
+   "priority": 2
+  },
+  {
+   "slug": "replit-2",
+   "name": "Replit",
+   "ats": "ashby",
+   "token": "replit",
+   "priority": 2
+  },
+  {
+   "slug": "lovable",
+   "name": "Lovable",
+   "ats": "ashby",
+   "token": "lovable",
+   "priority": 2
+  },
+  {
+   "slug": "abridge",
+   "name": "Abridge",
+   "ats": "ashby",
+   "token": "Abridge",
+   "priority": 2
+  },
+  {
+   "slug": "physical-intelligence",
+   "name": "Physical Intelligence",
+   "ats": "ashby",
+   "token": "physicalintelligence",
+   "priority": 2
+  },
+  {
+   "slug": "surge-ai",
+   "name": "Surge AI",
+   "ats": "ashby",
+   "token": "surge-ai",
+   "priority": 2
+  },
+  {
+   "slug": "handshake",
+   "name": "Handshake",
+   "ats": "ashby",
+   "token": "handshake",
+   "priority": 2
+  },
+  {
+   "slug": "specter",
+   "name": "Specter",
+   "ats": "ashby",
+   "token": "specter",
+   "priority": 2
+  },
+  {
+   "slug": "suno",
+   "name": "Suno",
+   "ats": "ashby",
+   "token": "suno",
+   "priority": 2
+  },
+  {
+   "slug": "runway",
+   "name": "Runway",
+   "ats": "ashby",
+   "token": "runway-ml",
+   "priority": 2
+  },
+  {
+   "slug": "pika-2",
+   "name": "Pika",
+   "ats": "ashby",
+   "token": "pika",
+   "priority": 2
+  },
+  {
+   "slug": "clay",
+   "name": "Clay",
+   "ats": "ashby",
+   "token": "claylabs",
+   "priority": 2
+  },
+  {
+   "slug": "snorkel-ai",
+   "name": "Snorkel AI",
+   "ats": "greenhouse",
+   "token": "snorkelai",
+   "priority": 2
+  },
+  {
+   "slug": "labelbox",
+   "name": "Labelbox",
+   "ats": "greenhouse",
+   "token": "labelbox",
+   "priority": 2
+  },
+  {
+   "slug": "cartesia",
+   "name": "Cartesia",
+   "ats": "ashby",
+   "token": "cartesia",
+   "priority": 2
+  },
+  {
+   "slug": "eleven-labs",
+   "name": "Eleven Labs",
+   "ats": "ashby",
+   "token": "ElevenLabs",
+   "priority": 2
+  },
+  {
+   "slug": "liquid-ai",
+   "name": "Liquid AI",
+   "ats": "ashby",
+   "token": "liquid-ai",
+   "priority": 2
+  },
+  {
+   "slug": "happyrobot",
+   "name": "Happyrobot",
+   "ats": "ashby",
+   "token": "happyrobot.ai",
+   "priority": 2
+  },
+  {
+   "slug": "distyl-ai",
+   "name": "Distyl AI",
+   "ats": "ashby",
+   "token": "Distyl",
+   "priority": 2
+  },
+  {
+   "slug": "giga-ai",
+   "name": "Giga AI",
+   "ats": "ashby",
+   "token": "GigaML",
+   "priority": 2
+  },
+  {
+   "slug": "skild-ai",
+   "name": "Skild AI",
+   "ats": "greenhouse",
+   "token": "skildai-careers",
+   "priority": 2
+  },
+  {
+   "slug": "etched-ai",
+   "name": "Etched.ai",
+   "ats": "ashby",
+   "token": "Etched",
+   "priority": 2
+  },
+  {
+   "slug": "databricks",
+   "name": "Databricks",
+   "ats": "greenhouse",
+   "token": "databricks",
+   "priority": 2
+  },
+  {
+   "slug": "crusoe",
+   "name": "Crusoe",
+   "ats": "ashby",
+   "token": "Crusoe",
+   "priority": 2
+  },
+  {
+   "slug": "lambda",
+   "name": "Lambda",
+   "ats": "ashby",
+   "token": "Lambda",
+   "priority": 2
+  },
+  {
+   "slug": "sardine",
+   "name": "Sardine",
+   "ats": "ashby",
+   "token": "sardine",
+   "priority": 2
+  },
+  {
+   "slug": "airbyte",
+   "name": "Airbyte",
+   "ats": "ashby",
+   "token": "airbyte",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "confido",
+   "name": "Confido",
+   "ats": "ashby",
+   "token": "confido",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "exa",
+   "name": "Exa",
+   "ats": "ashby",
+   "token": "exa",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "sieve",
+   "name": "Sieve",
+   "ats": "ashby",
+   "token": "sieve",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "permitflow",
+   "name": "PermitFlow",
+   "ats": "ashby",
+   "token": "permitflow",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "broccoli-ai",
+   "name": "Broccoli AI",
+   "ats": "ashby",
+   "token": "broccoli",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "eventual",
+   "name": "Eventual",
+   "ats": "ashby",
+   "token": "eventualcomputing",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "aurelian",
+   "name": "Aurelian",
+   "ats": "ashby",
+   "token": "aurelian",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "aiprise",
+   "name": "AiPrise",
+   "ats": "ashby",
+   "token": "aiprise",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "concourse",
+   "name": "Concourse",
+   "ats": "ashby",
+   "token": "concourse",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "numeral",
+   "name": "Numeral",
+   "ats": "ashby",
+   "token": "numeral",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "pylon",
+   "name": "Pylon",
+   "ats": "ashby",
+   "token": "pylon-labs",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "litellm",
+   "name": "LiteLLM",
+   "ats": "ashby",
+   "token": "litellm",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "strada",
+   "name": "Strada",
+   "ats": "ashby",
+   "token": "stradahq",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "pivot-robotics",
+   "name": "Pivot Robotics",
+   "ats": "ashby",
+   "token": "pivotrobotics",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "circleback",
+   "name": "Circleback",
+   "ats": "ashby",
+   "token": "circleback",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "retell-ai",
+   "name": "Retell AI",
+   "ats": "ashby",
+   "token": "retell-ai",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "phonely",
+   "name": "Phonely",
+   "ats": "ashby",
+   "token": "phonely",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "simple-ai",
+   "name": "Simple AI",
+   "ats": "ashby",
+   "token": "simple-ai",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "usul",
+   "name": "Usul",
+   "ats": "ashby",
+   "token": "usul",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "ctgt",
+   "name": "CTGT",
+   "ats": "ashby",
+   "token": "ctgt",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "abundant",
+   "name": "Abundant",
+   "ats": "ashby",
+   "token": "abundant",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "bild-ai",
+   "name": "Bild AI",
+   "ats": "ashby",
+   "token": "bild-ai",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "auctor",
+   "name": "Auctor",
+   "ats": "ashby",
+   "token": "auctor",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "eloquent-ai",
+   "name": "Eloquent AI",
+   "ats": "ashby",
+   "token": "eloquentai",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "verne-robotics",
+   "name": "Verne Robotics",
+   "ats": "ashby",
+   "token": "Verne",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "hypercubic",
+   "name": "Hypercubic",
+   "ats": "ashby",
+   "token": "hypercubic",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "polymath",
+   "name": "Polymath",
+   "ats": "ashby",
+   "token": "polymath",
+   "priority": 3,
+   "yc": true
+  },
+  {
+   "slug": "eragon",
+   "name": "Eragon",
+   "ats": "ashby",
+   "token": "eragon",
+   "priority": 2
+  }
+ ],
+ "by_hand": [
+  {
+   "name": "Google",
+   "url": "https://www.google.com/about/careers/applications/",
+   "note": "Sign-in required. Limit: 3 applications per rolling 30 days."
+  },
+  {
+   "name": "Apple",
+   "url": "https://jobs.apple.com/",
+   "note": "Sign-in required."
+  }
+ ]
+}

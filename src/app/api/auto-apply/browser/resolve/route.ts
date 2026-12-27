@@ -116,6 +116,8 @@ export async function POST(request: NextRequest) {
     // never see the question being answered.
     const question = [f.section, f.label].filter(Boolean).join(' ');
     const q = norm(question);
+    // Automation cannot truthfully certify that a person filled this in by hand.
+    if (/personally completed/.test(q)) { unresolved.push(f); continue; }
     const policy = classifyApplicationQuestion(question);
     const saved = findSavedAnswer(custom, question, f) || findSavedAnswer(custom, f.label, f);
     if (pick(f, saved, 'saved', 'Matched a previously confirmed answer')) continue;
