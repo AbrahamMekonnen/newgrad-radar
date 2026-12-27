@@ -47,6 +47,29 @@ const flushPendingReceipts = async () => {
 const CAMPAIGN_SIZE = 50;
 const MAX_CONCURRENT = 7;
 const adaptiveCapacity = (state = {}) => HireRadarBatchPolicy.capacity(state, MAX_CONCURRENT);
+// Companies see this file name, so it carries the applicant's name.
+const resumeNameFor = async (tabId) => {
+  if (!tabId) return '';
+  const stored = await chrome.storage.session.get('job:' + tabId);
+  return (currentByTab.get(tabId) || stored['job:' + tabId])?.resumeFilename || '';
+};
+const managedJobs = async () => {
+  const items = await chrome.storage.session.get(null);
+  const jobs = new Map(Object.entries(items).filter(([key]) => key.startsWith('job:')).map(([, job]) => [job.id, job]));
+  for (const job of currentByTab.values()) if (!jobs.has(job.id)) jobs.set(job.id, job);
+  return [...jobs.values()];
+};
+// A form that never reports back must not hold up the others. Leave its tab
+// open for the user and carry on.
+const STUCK_AFTER_MS = 4 * 60_000;
+const releaseStuck = async () => {
+  for (const [tabId, job] of [...currentByTab]) {
+    if (Date.now() - Number(job.openedAt || Date.now()) < STUCK_AFTER_MS) continue;
+    currentByTab.delete(tabId);
+    await chrome.storage.session.set({ ['job:' + tabId]: { ...job, waitingForUser: true } });
+    await report(job, 'waiting_for_user', { detail: 'This form took too long to fill. Finish it in its tab.' }).catch(() => undefined);
+  }
+};
 let pollRunning = false;
 async function poll() {
   if (pollRunning) return;
@@ -54,13 +77,14 @@ async function poll() {
   try {
     const state = await stored();
     if (!state.deviceToken || state.paused) return;
-    const watching = state.watch !== false;
-    {
-      // Do not take the screen away from a form that is waiting for the user.
-      const open = await chrome.storage.session.get(null);
-      if (Object.entries(open).some(([key, job]) => key.startsWith('job:') && job?.waitingForUser)) return;
-    }
-    const capacity = adaptiveCapacity(state);
+    // Filled forms wait in their tabs for the user. Keep filling others in the
+    // background until enough are waiting, then top up as the user sends them.
+    const managed = await managedJobs();
+    const waiting = managed.filter((job) => job.waitingForUser).length;
+    if (waiting >= HireRadarBatchPolicy.MAX_WAITING) return;
+    await releaseStuck();
+    const watching = state.watch !== false && waiting === 0;
+    const capacity = Math.min(adaptiveCapacity(state), HireRadarBatchPolicy.MAX_WAITING - waiting);
     const batchState = await chrome.storage.session.get('batchClaimCount');
     let batchClaimCount = Number(batchState.batchClaimCount || 0);
     // Do not remain silently idle after completing a 50-job window. Start the
@@ -70,12 +94,16 @@ async function poll() {
       await chrome.storage.session.set({ batchClaimCount });
     }
     while (currentByTab.size < capacity && batchClaimCount < CAMPAIGN_SIZE) {
-      const data = await api('/api/auto-apply/browser/device');
+      const data = await api('/api/auto-apply/browser/device', {
+        headers: { 'X-HireRadar-Open': (await managedJobs()).map((job) => job.id).join(',') || 'none' },
+      });
       if (!data.job) break;
-      const job = { ...data.job, runId: crypto.randomUUID() };
+      const job = { ...data.job, runId: crypto.randomUUID(), openedAt: Date.now() };
       try {
         const tab = await chrome.tabs.create({ url: job.jobUrl, active: watching });
         if (!tab.id) throw new Error('Could not create ATS tab.');
+        // Keep the browser from unloading a filled form overnight.
+        await chrome.tabs.update(tab.id, { autoDiscardable: false }).catch(() => undefined);
         currentByTab.set(tab.id, job);
         batchClaimCount += 1;
         await chrome.storage.session.set({ ['job:' + tab.id]: job, batchClaimCount });
@@ -218,7 +246,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return {
         data: btoa(binary),
         type: response.headers.get('content-type') || 'application/pdf',
-        name: decodeURIComponent(fileUrl.pathname.split('/').pop() || 'resume.pdf'),
+        name: await resumeNameFor(sender.tab?.id) || decodeURIComponent(fileUrl.pathname.split('/').pop() || 'resume.pdf'),
       };
     }
     if (message.type === 'SET_MAIN_WORLD_VALUE') {
@@ -249,11 +277,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             element.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
           }
           element.dispatchEvent(new Event('change', { bubbles: true }));
-          return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => {
+          // Background tabs get no animation frames, so wait on a timer.
+          return new Promise((resolve) => setTimeout(() => {
             const retained = String(element.value) === String(value);
             if (retained) element.blur();
             resolve({ ok: retained, reason: retained ? '' : 'value_not_retained', actual: String(element.value) });
-          })));
+          }, 60));
         },
       });
       return result && typeof result === 'object' ? result : { ok: result === true, reason: 'no_result' };

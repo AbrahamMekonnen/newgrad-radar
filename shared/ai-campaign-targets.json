@@ -537,6 +537,888 @@
    "ats": "ashby",
    "token": "eragon",
    "priority": 2
+  },
+  {
+   "slug": "anyscale-2",
+   "name": "Anyscale",
+   "ats": "ashby",
+   "token": "anyscale",
+   "priority": 2
+  },
+  {
+   "slug": "runpod",
+   "name": "Runpod",
+   "ats": "ashby",
+   "token": "runpod",
+   "priority": 2
+  },
+  {
+   "slug": "cerebras",
+   "name": "Cerebras",
+   "ats": "ashby",
+   "token": "cerebras",
+   "priority": 2
+  },
+  {
+   "slug": "coreweave",
+   "name": "CoreWeave",
+   "ats": "greenhouse",
+   "token": "coreweave",
+   "priority": 2
+  },
+  {
+   "slug": "prime-intellect",
+   "name": "Prime Intellect",
+   "ats": "ashby",
+   "token": "PrimeIntellect",
+   "priority": 2
+  },
+  {
+   "slug": "fluidstack",
+   "name": "FluidStack",
+   "ats": "ashby",
+   "token": "fluidstack",
+   "priority": 2
+  },
+  {
+   "slug": "deepgram",
+   "name": "Deepgram",
+   "ats": "ashby",
+   "token": "Deepgram",
+   "priority": 2
+  },
+  {
+   "slug": "heygen",
+   "name": "HeyGen",
+   "ats": "greenhouse",
+   "token": "heygen",
+   "priority": 2
+  },
+  {
+   "slug": "notion-2",
+   "name": "Notion",
+   "ats": "ashby",
+   "token": "notion",
+   "priority": 2
+  },
+  {
+   "slug": "figma",
+   "name": "Figma",
+   "ats": "greenhouse",
+   "token": "figma",
+   "priority": 2
+  },
+  {
+   "slug": "vercel",
+   "name": "Vercel",
+   "ats": "greenhouse",
+   "token": "vercel",
+   "priority": 2
+  },
+  {
+   "slug": "supabase",
+   "name": "Supabase",
+   "ats": "ashby",
+   "token": "supabase",
+   "priority": 2
+  },
+  {
+   "slug": "temporal",
+   "name": "Temporal",
+   "ats": "ashby",
+   "token": "temporal",
+   "priority": 2
+  },
+  {
+   "slug": "ramp-2",
+   "name": "Ramp",
+   "ats": "ashby",
+   "token": "ramp",
+   "priority": 2
+  },
+  {
+   "slug": "browserbase",
+   "name": "Browserbase",
+   "ats": "ashby",
+   "token": "browserbase",
+   "priority": 2
+  },
+  {
+   "slug": "inferact",
+   "name": "Inferact",
+   "ats": "ashby",
+   "token": "inferact",
+   "priority": 2
+  },
+  {
+   "slug": "imbue",
+   "name": "Imbue",
+   "ats": "greenhouse",
+   "token": "imbueunlisted",
+   "priority": 2
+  },
+  {
+   "slug": "datologyai",
+   "name": "DatologyAI",
+   "ats": "ashby",
+   "token": "DatologyAI",
+   "priority": 2
+  },
+  {
+   "slug": "speechify",
+   "name": "Speechify",
+   "ats": "greenhouse",
+   "token": "speechify",
+   "priority": 2
+  },
+  {
+   "slug": "descript",
+   "name": "Descript",
+   "ats": "greenhouse",
+   "token": "descript",
+   "priority": 2
+  },
+  {
+   "slug": "hex",
+   "name": "Hex",
+   "ats": "ashby",
+   "token": "hex",
+   "priority": 2
+  },
+  {
+   "slug": "hive",
+   "name": "Hive",
+   "ats": "lever",
+   "token": "hive",
+   "priority": 2
+  },
+  {
+   "slug": "livekit",
+   "name": "LiveKit",
+   "ats": "ashby",
+   "token": "livekit",
+   "priority": 2
+  },
+  {
+   "slug": "applied-intuition",
+   "name": "Applied Intuition",
+   "ats": "ashby",
+   "token": "applied",
+   "priority": 2
+  },
+  {
+   "slug": "tenstorrent",
+   "name": "Tenstorrent",
+   "ats": "greenhouse",
+   "token": "tenstorrent",
+   "priority": 2
+  },
+  {
+   "slug": "clickhouse-2",
+   "name": "ClickHouse",
+   "ats": "ashby",
+   "token": "clickhouse",
+   "priority": 2
+  },
+  {
+   "slug": "parallel-web-systems",
+   "name": "Parallel Web Systems",
+   "ats": "ashby",
+   "token": "parallel",
+   "priority": 2
+  },
+  {
+   "slug": "generalist",
+   "name": "Generalist",
+   "ats": "ashby",
+   "token": "generalist",
+   "priority": 2
+  },
+  {
+   "slug": "preference-model",
+   "name": "Preference Model",
+   "ats": "ashby",
+   "token": "Preference-Model",
+   "priority": 2
+  },
+  {
+   "slug": "architect-labs",
+   "name": "Architect Labs",
+   "ats": "ashby",
+   "token": "architect",
+   "priority": 3
+  },
+  {
+   "slug": "arize-ai",
+   "name": "Arize AI",
+   "ats": "greenhouse",
+   "token": "arizeai",
+   "priority": 3
+  },
+  {
+   "slug": "assort-health",
+   "name": "Assort Health",
+   "ats": "ashby",
+   "token": "assorthealth",
+   "priority": 3
+  },
+  {
+   "slug": "avoca-ai",
+   "name": "Avoca AI",
+   "ats": "ashby",
+   "token": "avoca",
+   "priority": 3
+  },
+  {
+   "slug": "axiomatic-ai",
+   "name": "Axiomatic AI",
+   "ats": "greenhouse",
+   "token": "axiomaticai",
+   "priority": 3
+  },
+  {
+   "slug": "bedrock-robotics",
+   "name": "Bedrock Robotics",
+   "ats": "ashby",
+   "token": "bedrock-robotics",
+   "priority": 3
+  },
+  {
+   "slug": "blitzy",
+   "name": "Blitzy",
+   "ats": "ashby",
+   "token": "blitzy",
+   "priority": 3
+  },
+  {
+   "slug": "boson-ai",
+   "name": "Boson Ai",
+   "ats": "lever",
+   "token": "bosonai",
+   "priority": 3
+  },
+  {
+   "slug": "brain-co",
+   "name": "Brain Co.",
+   "ats": "ashby",
+   "token": "brainco",
+   "priority": 3
+  },
+  {
+   "slug": "build-ai",
+   "name": "Build AI",
+   "ats": "ashby",
+   "token": "build-ai",
+   "priority": 3
+  },
+  {
+   "slug": "charta-health",
+   "name": "Charta Health",
+   "ats": "ashby",
+   "token": "chartahealth",
+   "priority": 3
+  },
+  {
+   "slug": "chalk",
+   "name": "Chalk",
+   "ats": "ashby",
+   "token": "chalk",
+   "priority": 3
+  },
+  {
+   "slug": "cogent-security",
+   "name": "Cogent Security",
+   "ats": "ashby",
+   "token": "cogent-security",
+   "priority": 3
+  },
+  {
+   "slug": "composio",
+   "name": "Composio",
+   "ats": "ashby",
+   "token": "composio",
+   "priority": 3
+  },
+  {
+   "slug": "conductorai",
+   "name": "ConductorAI",
+   "ats": "ashby",
+   "token": "conductorai",
+   "priority": 3
+  },
+  {
+   "slug": "coram-ai",
+   "name": "Coram AI",
+   "ats": "ashby",
+   "token": "coram-ai",
+   "priority": 3
+  },
+  {
+   "slug": "creatify-lab",
+   "name": "Creatify Lab",
+   "ats": "ashby",
+   "token": "creatify",
+   "priority": 3
+  },
+  {
+   "slug": "curai",
+   "name": "Curai",
+   "ats": "lever",
+   "token": "curai",
+   "priority": 3
+  },
+  {
+   "slug": "didero",
+   "name": "Didero",
+   "ats": "ashby",
+   "token": "didero",
+   "priority": 3
+  },
+  {
+   "slug": "dyna-robotics",
+   "name": "Dyna Robotics",
+   "ats": "ashby",
+   "token": "dyna-robotics",
+   "priority": 3
+  },
+  {
+   "slug": "eliseai",
+   "name": "EliseAI",
+   "ats": "ashby",
+   "token": "EliseAI",
+   "priority": 3
+  },
+  {
+   "slug": "ema",
+   "name": "Ema",
+   "ats": "ashby",
+   "token": "ema",
+   "priority": 3
+  },
+  {
+   "slug": "emerald-ai",
+   "name": "Emerald AI",
+   "ats": "ashby",
+   "token": "emerald-ai",
+   "priority": 3
+  },
+  {
+   "slug": "engramme",
+   "name": "Engramme",
+   "ats": "ashby",
+   "token": "engramme",
+   "priority": 3
+  },
+  {
+   "slug": "eudia",
+   "name": "Eudia",
+   "ats": "greenhouse",
+   "token": "eudia",
+   "priority": 3
+  },
+  {
+   "slug": "extropic",
+   "name": "Extropic",
+   "ats": "ashby",
+   "token": "extropic",
+   "priority": 3
+  },
+  {
+   "slug": "faros-ai",
+   "name": "Faros AI",
+   "ats": "ashby",
+   "token": "faros-ai",
+   "priority": 3
+  },
+  {
+   "slug": "genius-ai",
+   "name": "Genius AI",
+   "ats": "ashby",
+   "token": "geniusai",
+   "priority": 3
+  },
+  {
+   "slug": "gimlet-labs",
+   "name": "Gimlet Labs",
+   "ats": "ashby",
+   "token": "gimlet",
+   "priority": 3
+  },
+  {
+   "slug": "gradial",
+   "name": "Gradial",
+   "ats": "greenhouse",
+   "token": "gradial",
+   "priority": 3
+  },
+  {
+   "slug": "haize-labs",
+   "name": "Haize Labs",
+   "ats": "greenhouse",
+   "token": "haizelabs",
+   "priority": 3
+  },
+  {
+   "slug": "interface-ai",
+   "name": "interface.ai",
+   "ats": "ashby",
+   "token": "interface-ai",
+   "priority": 3
+  },
+  {
+   "slug": "ivo",
+   "name": "Ivo",
+   "ats": "lever",
+   "token": "ivo",
+   "priority": 3
+  },
+  {
+   "slug": "jampack-ai",
+   "name": "Jampack AI",
+   "ats": "ashby",
+   "token": "jampack-ai",
+   "priority": 3
+  },
+  {
+   "slug": "kastle-ai",
+   "name": "Kastle AI",
+   "ats": "ashby",
+   "token": "Kastle",
+   "priority": 3
+  },
+  {
+   "slug": "kira",
+   "name": "Kira",
+   "ats": "ashby",
+   "token": "kira",
+   "priority": 3
+  },
+  {
+   "slug": "kled-ai",
+   "name": "Kled AI",
+   "ats": "ashby",
+   "token": "kled-ai",
+   "priority": 3
+  },
+  {
+   "slug": "kobalt-labs",
+   "name": "Kobalt Labs",
+   "ats": "ashby",
+   "token": "kobalt%20labs",
+   "priority": 3
+  },
+  {
+   "slug": "krew",
+   "name": "Krew",
+   "ats": "ashby",
+   "token": "krew",
+   "priority": 3
+  },
+  {
+   "slug": "laminar",
+   "name": "Laminar",
+   "ats": "lever",
+   "token": "runlaminar",
+   "priority": 3
+  },
+  {
+   "slug": "latent-defense",
+   "name": "Latent Defense",
+   "ats": "ashby",
+   "token": "Latent%20Defense",
+   "priority": 3
+  },
+  {
+   "slug": "luminai",
+   "name": "Luminai",
+   "ats": "ashby",
+   "token": "luminai",
+   "priority": 3
+  },
+  {
+   "slug": "lila-sciences",
+   "name": "Lila Sciences",
+   "ats": "greenhouse",
+   "token": "lilasciences",
+   "priority": 3
+  },
+  {
+   "slug": "maple-ai",
+   "name": "Maple AI",
+   "ats": "ashby",
+   "token": "maple",
+   "priority": 3
+  },
+  {
+   "slug": "matic",
+   "name": "Matic",
+   "ats": "ashby",
+   "token": "MaticRobots",
+   "priority": 3
+  },
+  {
+   "slug": "maxima",
+   "name": "Maxima",
+   "ats": "ashby",
+   "token": "Maxima",
+   "priority": 3
+  },
+  {
+   "slug": "medra",
+   "name": "Medra",
+   "ats": "ashby",
+   "token": "medraai",
+   "priority": 3
+  },
+  {
+   "slug": "morph-labs",
+   "name": "Morph Labs",
+   "ats": "greenhouse",
+   "token": "morph",
+   "priority": 3
+  },
+  {
+   "slug": "neon",
+   "name": "Neon",
+   "ats": "ashby",
+   "token": "Neon",
+   "priority": 3
+  },
+  {
+   "slug": "nooks",
+   "name": "Nooks",
+   "ats": "ashby",
+   "token": "nooks",
+   "priority": 3
+  },
+  {
+   "slug": "normal-computing",
+   "name": "Normal Computing",
+   "ats": "ashby",
+   "token": "NormalComputing",
+   "priority": 3
+  },
+  {
+   "slug": "nuance-labs",
+   "name": "Nuance Labs",
+   "ats": "greenhouse",
+   "token": "nuancelabs",
+   "priority": 3
+  },
+  {
+   "slug": "one-robot",
+   "name": "One Robot",
+   "ats": "ashby",
+   "token": "onerobot",
+   "priority": 3
+  },
+  {
+   "slug": "openart-ai",
+   "name": "OpenArt AI",
+   "ats": "ashby",
+   "token": "openart",
+   "priority": 3
+  },
+  {
+   "slug": "oscilar-com",
+   "name": "Oscilar.com",
+   "ats": "ashby",
+   "token": "oscilar?utm_source=HackerNews",
+   "priority": 3
+  },
+  {
+   "slug": "outmarket-ai",
+   "name": "Outmarket AI",
+   "ats": "ashby",
+   "token": "outmarket",
+   "priority": 3
+  },
+  {
+   "slug": "pangram-labs",
+   "name": "Pangram Labs",
+   "ats": "ashby",
+   "token": "pangramlabs",
+   "priority": 3
+  },
+  {
+   "slug": "persona-ai",
+   "name": "Persona AI",
+   "ats": "ashby",
+   "token": "persona.ai",
+   "priority": 3
+  },
+  {
+   "slug": "phonic",
+   "name": "Phonic",
+   "ats": "ashby",
+   "token": "phonic",
+   "priority": 3
+  },
+  {
+   "slug": "profound",
+   "name": "Profound",
+   "ats": "ashby",
+   "token": "Profound",
+   "priority": 3
+  },
+  {
+   "slug": "quadrillion",
+   "name": "Quadrillion",
+   "ats": "ashby",
+   "token": "quadrillion-labs",
+   "priority": 3
+  },
+  {
+   "slug": "relling",
+   "name": "Relling",
+   "ats": "ashby",
+   "token": "relling",
+   "priority": 3
+  },
+  {
+   "slug": "rhoda-ai",
+   "name": "Rhoda AI",
+   "ats": "ashby",
+   "token": "rhoda-ai",
+   "priority": 3
+  },
+  {
+   "slug": "rilla",
+   "name": "Rilla",
+   "ats": "ashby",
+   "token": "rilla",
+   "priority": 3
+  },
+  {
+   "slug": "rosaiclabs",
+   "name": "RosaicLabs",
+   "ats": "lever",
+   "token": "rosaiclabs",
+   "priority": 3
+  },
+  {
+   "slug": "sela-ai",
+   "name": "Sela AI",
+   "ats": "ashby",
+   "token": "sela",
+   "priority": 3
+  },
+  {
+   "slug": "simile",
+   "name": "Simile",
+   "ats": "ashby",
+   "token": "simile",
+   "priority": 3
+  },
+  {
+   "slug": "sola",
+   "name": "Sola",
+   "ats": "ashby",
+   "token": "sola",
+   "priority": 3
+  },
+  {
+   "slug": "spectral-labs",
+   "name": "Spectral Labs",
+   "ats": "ashby",
+   "token": "spectral%20labs",
+   "priority": 3
+  },
+  {
+   "slug": "stackav",
+   "name": "StackAV",
+   "ats": "greenhouse",
+   "token": "stackav",
+   "priority": 3
+  },
+  {
+   "slug": "starbridge",
+   "name": "Starbridge",
+   "ats": "ashby",
+   "token": "starbridge",
+   "priority": 3
+  },
+  {
+   "slug": "sunday-robotics",
+   "name": "Sunday Robotics",
+   "ats": "ashby",
+   "token": "sunday",
+   "priority": 3
+  },
+  {
+   "slug": "sycamore",
+   "name": "Sycamore",
+   "ats": "ashby",
+   "token": "sycamore",
+   "priority": 3
+  },
+  {
+   "slug": "tessera-labs",
+   "name": "Tessera Labs",
+   "ats": "ashby",
+   "token": "tessera-labs",
+   "priority": 3
+  },
+  {
+   "slug": "thunder-compute",
+   "name": "Thunder Compute",
+   "ats": "ashby",
+   "token": "thundercompute",
+   "priority": 3
+  },
+  {
+   "slug": "trunk-tools",
+   "name": "Trunk Tools",
+   "ats": "ashby",
+   "token": "Trunk%20Tools",
+   "priority": 3
+  },
+  {
+   "slug": "tutor-intelligence",
+   "name": "Tutor Intelligence",
+   "ats": "lever",
+   "token": "tutorintelligence",
+   "priority": 3
+  },
+  {
+   "slug": "uare-ai",
+   "name": "Uare.ai",
+   "ats": "greenhouse",
+   "token": "uareai",
+   "priority": 3
+  },
+  {
+   "slug": "unify",
+   "name": "Unify",
+   "ats": "ashby",
+   "token": "unify",
+   "priority": 3
+  },
+  {
+   "slug": "upscale-ai",
+   "name": "Upscale AI",
+   "ats": "lever",
+   "token": "upscale-ai",
+   "priority": 3
+  },
+  {
+   "slug": "worldengine-ai",
+   "name": "WorldEngine AI",
+   "ats": "ashby",
+   "token": "worldengine",
+   "priority": 3
+  },
+  {
+   "slug": "general-translation",
+   "name": "General Translation",
+   "ats": "ashby",
+   "token": "generaltranslation",
+   "priority": 3
+  },
+  {
+   "slug": "lightfield",
+   "name": "Lightfield",
+   "ats": "ashby",
+   "token": "Lightfield",
+   "priority": 3
+  },
+  {
+   "slug": "linkup",
+   "name": "Linkup",
+   "ats": "ashby",
+   "token": "Linkup",
+   "priority": 3
+  },
+  {
+   "slug": "meticulous",
+   "name": "Meticulous",
+   "ats": "ashby",
+   "token": "meticulous",
+   "priority": 3
+  },
+  {
+   "slug": "mirage",
+   "name": "Mirage",
+   "ats": "ashby",
+   "token": "mirage",
+   "priority": 3
+  },
+  {
+   "slug": "nex",
+   "name": "Nex",
+   "ats": "greenhouse",
+   "token": "nex",
+   "priority": 3
+  },
+  {
+   "slug": "nexus-intelligence",
+   "name": "Nexus Intelligence",
+   "ats": "ashby",
+   "token": "nexus-intelligence",
+   "priority": 3
+  },
+  {
+   "slug": "pace",
+   "name": "Pace",
+   "ats": "ashby",
+   "token": "withpace",
+   "priority": 3
+  },
+  {
+   "slug": "bobyard",
+   "name": "Bobyard",
+   "ats": "ashby",
+   "token": "bobyard",
+   "priority": 3
+  },
+  {
+   "slug": "crosby",
+   "name": "Crosby",
+   "ats": "ashby",
+   "token": "crosby",
+   "priority": 3
+  },
+  {
+   "slug": "bracket-bot",
+   "name": "Bracket Bot",
+   "ats": "ashby",
+   "token": "bracket-bot",
+   "priority": 3
+  },
+  {
+   "slug": "artificial-analysis",
+   "name": "Artificial Analysis",
+   "ats": "ashby",
+   "token": "artificialanalysis",
+   "priority": 3
+  },
+  {
+   "slug": "invisible-technologies-ai",
+   "name": "Invisible Technologies AI",
+   "ats": "greenhouse",
+   "token": "agency",
+   "priority": 3
+  },
+  {
+   "slug": "field-ai",
+   "name": "Field AI",
+   "ats": "lever",
+   "token": "field-ai",
+   "priority": 3
+  },
+  {
+   "slug": "genesis-molecular-ai",
+   "name": "Genesis Molecular AI",
+   "ats": "ashby",
+   "token": "genesis-molecular-ai",
+   "priority": 3
+  },
+  {
+   "slug": "tonic",
+   "name": "Tonic",
+   "ats": "ashby",
+   "token": "TonicAI",
+   "priority": 3
   }
  ],
  "by_hand": [

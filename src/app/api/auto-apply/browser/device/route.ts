@@ -13,7 +13,7 @@ const hash = (value: string) => createHash('sha256').update(value).digest('hex')
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
-  'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-HireRadar-Version',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-HireRadar-Version, X-HireRadar-Open',
   'Cache-Control': 'no-store',
 };
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: cors });
@@ -23,6 +23,14 @@ const json = (body: unknown, status = 200) => NextResponse.json(body, { status, 
 function leavesSubmitToUser(version: string | null) {
   const [major = 0, minor = 0] = String(version || '').split('.').map(Number);
   return major > 0 || minor >= 22;
+}
+
+// "abraham", "mekonnen" -> "Abraham_Mekonnen_Resume.pdf"
+function resumeFilename(first?: string | null, last?: string | null) {
+  const part = (value?: string | null) => String(value || '').trim().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+    .map((word) => word[0].toUpperCase() + word.slice(1)).join('_');
+  const name = [part(first), part(last)].filter(Boolean).join('_');
+  return name ? `${name}_Resume.pdf` : undefined;
 }
 
 async function deviceFor(request: NextRequest) {
@@ -70,13 +78,22 @@ export async function GET(request: NextRequest) {
     return json({ paused: true, job: null, error: 'Update the HireRadar extension.' });
   }
 
-  // The extension asks for work only when no form is waiting in one of its tabs.
-  // Anything still marked as waiting lost its tab (closed browser, reloaded
-  // extension), so hand it back to the inbox.
-  await db.from('autoapply_job_queue').update({
+  // The extension lists the forms it still has open. Keep those reserved for as
+  // long as the user needs; a waiting form that is not listed lost its tab
+  // (closed browser, reloaded extension), so hand it back to the inbox.
+  const openIds = (request.headers.get('x-hireradar-open') || '').split(',')
+    .filter((value) => /^[0-9a-f-]{36}$/i.test(value)).slice(0, 60);
+  if (openIds.length) {
+    await db.from('autoapply_job_queue').update({
+      browser_lease_expires_at: new Date(Date.now() + 24 * 60 * 60_000).toISOString(),
+    }).eq('user_id', device.user_id).eq('browser_device_id', device.id).eq('status', 'waiting_for_user').in('id', openIds);
+  }
+  let lost = db.from('autoapply_job_queue').update({
     status: 'prepared', authorization_source: 'legacy', browser_stage: 'tab_lost',
     browser_device_id: null, browser_lease_id: null, browser_lease_expires_at: null,
   }).eq('user_id', device.user_id).eq('browser_device_id', device.id).eq('status', 'waiting_for_user');
+  if (openIds.length) lost = lost.not('id', 'in', `(${openIds.join(',')})`);
+  await lost;
 
   const { data, error } = await db.rpc('claim_browser_autoapply_job', {
     p_user_id: device.user_id, p_device_id: device.id, p_lease_minutes: 10,
@@ -91,7 +108,7 @@ export async function GET(request: NextRequest) {
   // or a standing rule. Completeness is decided from the live ATS form after
   // browser-side resolution; it must not revoke the user's submit permission.
   const { data: prof } = await db.from('user_profiles')
-    .select('auto_submit').eq('user_id', device.user_id).maybeSingle();
+    .select('auto_submit, first_name, last_name').eq('user_id', device.user_id).maybeSingle();
   return json({ job: {
     id: row.id,
     leaseId: row.browser_lease_id,
@@ -102,6 +119,7 @@ export async function GET(request: NextRequest) {
     fields,
     autoSubmit: prof?.auto_submit === true,
     autoSubmitRequested: true,
+    resumeFilename: resumeFilename(prof?.first_name, prof?.last_name),
   }});
 }
 
@@ -113,7 +131,7 @@ export async function PATCH(request: NextRequest) {
   if (!id || !leaseId || !allowed.includes(stage)) return json({ error: 'Invalid progress report' }, 400);
   const db = admin();
   const { data: row } = await db.from('autoapply_job_queue')
-    .select('id, user_id, job_id').eq('id', id).eq('user_id', device.user_id)
+    .select('id, user_id, job_id, attempts').eq('id', id).eq('user_id', device.user_id)
     .eq('browser_device_id', device.id).eq('browser_lease_id', leaseId).maybeSingle();
   if (!row) {
     // The receipt RPC may have committed even if its HTTP response was lost.
@@ -177,8 +195,13 @@ export async function PATCH(request: NextRequest) {
   }
   const terminalPostingFailure = stage === 'failed' && diagnostics.some((item) =>
     item.code === 'posting_unavailable' || item.category === 'stale_posting');
+  // Try a form twice at most, then move on so it cannot hold up the rest.
+  const closedPosting = stage === 'failed' && /closed or no longer|no longer exists|no longer available/i.test(String(detail || ''));
+  const countsAsAttempt = stage === 'failed' && !/helper upgraded/i.test(String(detail || ''));
+  const attempts = Number(row.attempts || 0) + (countsAsAttempt ? 1 : 0);
   const status = stage === 'waiting_for_user' ? 'waiting_for_user'
-    : terminalPostingFailure ? 'expired'
+    : terminalPostingFailure || closedPosting ? 'expired'
+    : stage === 'failed' && attempts >= 2 ? 'failed'
     : stage === 'failed' ? 'waiting_for_browser' : 'browser_filling';
   if (stage === 'closed_by_user') {
     // Back to the inbox, and not sendable again until the user asks for it.
@@ -189,7 +212,7 @@ export async function PATCH(request: NextRequest) {
     return error ? json({ error: 'Could not update progress' }, 500) : json({ ok: true });
   }
   const { error } = await db.from('autoapply_job_queue').update({
-    status, browser_stage: stage, browser_progress: progress,
+    status, attempts, browser_stage: stage, browser_progress: progress,
     browser_lease_expires_at: stage === 'failed' ? null : new Date(Date.now() + 10 * 60_000).toISOString(),
   }).eq('id', row.id).eq('browser_lease_id', leaseId);
   return error ? json({ error: 'Could not update progress' }, 500) : json({ ok: true });
