@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { browserApplyUrl } from '@/lib/autoapply-support';
+import { correctDraft } from '@/lib/draft-corrections';
 
 function admin() {
   return createClient(
@@ -103,7 +104,9 @@ export async function GET(request: NextRequest) {
   if (!row) return json({ paused: false, job: null });
   const allFields = Array.isArray(row.prepared_data) ? row.prepared_data : [];
   const fields = allFields.filter((field: Record<string, unknown>) =>
-    field.value !== null && field.value !== undefined && field.value !== '' && String(field.value).toLowerCase() !== 'unfilled');
+    field.value !== null && field.value !== undefined && field.value !== '' && String(field.value).toLowerCase() !== 'unfilled')
+    .map((field: Record<string, unknown>) => field.source === 'ai_drafted' && typeof field.value === 'string'
+      ? { ...field, value: correctDraft(field.value) } : field);
   // claim_browser_autoapply_job only returns jobs authorized by a direct click
   // or a standing rule. Completeness is decided from the live ATS form after
   // browser-side resolution; it must not revoke the user's submit permission.

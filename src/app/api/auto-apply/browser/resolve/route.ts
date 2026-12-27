@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import { matchAvailableOption, matchFirstAvailablePreference } from '@/lib/form-option-matching';
 import { classifyApplicationQuestion } from '@/lib/autoapply-question-policy';
 import { exactSuppliedOption, findSavedAnswer, isSensitiveFact, mayUseAi, normalizedOptionSignature, normalizeValueForControl, optionLabels, optionSetHash, ResolutionField } from '@/lib/field-resolution';
+import { correctDraft } from '@/lib/draft-corrections';
 import { salaryAnswerForField } from '@/lib/autoapply-salary';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Cache-Control': 'no-store' };
@@ -674,7 +675,7 @@ Return only valid json in this exact shape: {"answers":[{"fieldId":"...","name":
           const field = prose.find((candidate) => candidate.fieldId ? candidate.fieldId === item.fieldId : candidate.name === item.name);
           if (!field || !item.value) continue;
           const sensitive = isSensitiveFact(field.label);
-          const value = field.options?.length ? exactSuppliedOption(field, item.value) : humanizeProse(String(item.value));
+          const value = field.options?.length ? exactSuppliedOption(field, item.value) : correctDraft(humanizeProse(String(item.value)));
           // Sensitive answers are suggestions grounded in the user's own data — never
           // auto-submitted (safeToApply:false); the user confirms them before they go.
           if (value) pick(field, value, 'ai',
