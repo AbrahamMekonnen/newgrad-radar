@@ -70,6 +70,14 @@ export async function GET(request: NextRequest) {
     return json({ paused: true, job: null, error: 'Update the HireRadar extension.' });
   }
 
+  // The extension asks for work only when no form is waiting in one of its tabs.
+  // Anything still marked as waiting lost its tab (closed browser, reloaded
+  // extension), so hand it back to the inbox.
+  await db.from('autoapply_job_queue').update({
+    status: 'prepared', authorization_source: 'legacy', browser_stage: 'tab_lost',
+    browser_device_id: null, browser_lease_id: null, browser_lease_expires_at: null,
+  }).eq('user_id', device.user_id).eq('browser_device_id', device.id).eq('status', 'waiting_for_user');
+
   const { data, error } = await db.rpc('claim_browser_autoapply_job', {
     p_user_id: device.user_id, p_device_id: device.id, p_lease_minutes: 10,
   });

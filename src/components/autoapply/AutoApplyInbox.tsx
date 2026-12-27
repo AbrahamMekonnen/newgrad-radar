@@ -154,6 +154,10 @@ export function AutoApplyInbox({ embedded = false }: { embedded?: boolean }) {
       });
       const data = await res.json();
       showToast(data.message || 'Queued for submission.', 'info');
+      if (data.alreadyOpen) {
+        setBusy((prev) => { const n = new Set(prev); ids.forEach((i) => n.delete(i)); return n; });
+        return;
+      }
       // Optimistically mark queued; the polling effect above picks it up and
       // flips each card to its result (submitted / captcha note) on its own.
       setApps((prev) => prev.map((a) => (ids.includes(a.id) ? { ...a, status: 'submit_requested' } : a)));
@@ -319,7 +323,7 @@ export function AutoApplyInbox({ embedded = false }: { embedded?: boolean }) {
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-gray-100 text-gray-700 dark:bg-slate-700 dark:text-gray-200">
-                    {app.status === 'waiting_for_user' ? 'not sent yet' : (app.status || 'pending').replace(/_/g, ' ')}
+                    {app.status === 'waiting_for_user' ? 'not sent yet' : app.status === 'waiting_for_browser' ? 'opening form' : app.status === 'browser_filling' ? 'filling in form' : (app.status || 'pending').replace(/_/g, ' ')}
                   </span>
                   <span className={cn('text-xs px-2 py-0.5 rounded-full font-medium',
                     app.ready_pct >= 80 ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400'
@@ -458,7 +462,9 @@ export function AutoApplyInbox({ embedded = false }: { embedded?: boolean }) {
                   {/* Actions */}
                   <div className="flex flex-wrap gap-2 pt-2">
                     {preparing ? (
-                      <Button disabled variant="outline" className="text-sm">Preparing...</Button>
+                      <Button disabled variant="outline" className="text-sm">
+                        {app.status === 'waiting_for_browser' ? 'Opening in your browser...' : app.status === 'browser_filling' ? 'Filling in the form...' : 'Preparing...'}
+                      </Button>
                     ) : completed ? (
                       <Button disabled variant="outline" className="text-sm">Submitted</Button>
                     ) : retryable ? (
@@ -476,7 +482,7 @@ export function AutoApplyInbox({ embedded = false }: { embedded?: boolean }) {
                     ) : (
                       <Button disabled={needs.length > 0}
                         onClick={() => submit({ id: app.id }, [app.id])} className="text-sm">
-                        {needs.length > 0 ? 'Complete required answers first' : app.status === 'waiting_for_user' ? 'Open the form again' : 'Open & fill the form'}
+                        {needs.length > 0 ? 'Complete required answers first' : app.status === 'waiting_for_user' ? 'Where is my form?' : 'Open & fill the form'}
                       </Button>
                     )}
                     {!browserRequired && (
