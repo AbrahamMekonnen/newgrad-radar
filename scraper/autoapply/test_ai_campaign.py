@@ -165,7 +165,7 @@ class Queueing(unittest.TestCase):
         def prepare(client, _c, row, _p):
             ok = row["answers"]["submit_after_prepare"]
             client.table("autoapply_job_queue").update({"status": "submit_requested" if ok else "prepared",
-                "prepared_data": [{"label": label}]}).eq("id", row["id"]).execute()
+                "prepared_data": [{"label": label, "required": True}]}).eq("id", row["id"]).execute()
         worker = mock.Mock(_prepare_with_retries=prepare, build_profile=lambda *_: mock.MagicMock())
         radar = mock.Mock(generate_job_id=lambda s, t, u: u)
         with mock.patch.dict("sys.modules", {"prepare_worker": worker, "radar": radar}), \
@@ -183,6 +183,23 @@ class Queueing(unittest.TestCase):
     def test_personal_certification_is_held(self):
         got = self.run_queue([(target("OpenAI"), job(2))], True, "I have personally completed this application")
         self.assertEqual(got, {"OpenAI": ("prepared", "legacy")})
+
+    def test_later_graduates_only_is_skipped(self):
+        got = self.run_queue([(target("Scale"), job(2))], True, "I confirm that my graduation date will be either Fall 2026 or Spring 2027")
+        self.assertEqual(got["Scale"][0], "skipped")
+
+    def test_own_words(self):
+        got = c.own_words([{"label": "Why?", "value": "AI", "source": "ai_drafted"}, {"label": "Name", "value": "A", "source": "profile"}])
+        self.assertEqual([f["value"] for f in got], [None, "A"])
+
+    def test_agreements_and_other_gpas_are_not_answered(self):
+        import greenhouse_adapter as gh
+        p = gh.Profile(gpa="3.6")
+        opts = [{"label": "N/A", "value": 1}, {"label": "3.6 out of 4.0", "value": 2}]
+        self.assertEqual(gh._resolve_one("gpa", "s", opts, p, "GPA (Doctorate)"), (1, "matched"))
+        self.assertEqual(gh._resolve_one("gpa", "s", opts, p, "GPA (Graduate)"), (1, "matched"))
+        self.assertNotEqual(gh._resolve_one("gpa", "s", opts, p, "GPA (Undergraduate)")[0], 1)
+        self.assertEqual(gh._resolve_one("data_consent", "s", [{"label": "I acknowledge", "value": 1}], p, "Arbitration Agreement"), (None, "user_needed"))
 
     def test_already_submitted_is_untouched(self):
         self.db["jobs"] = [{"id": "j", "url": "https://x/2"}]

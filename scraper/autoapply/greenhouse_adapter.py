@@ -704,6 +704,14 @@ def _resolve_one(cat, ftype, values, p: Profile, label: str):
     """
     lo_label = (label or "").lower()
 
+    # Binding agreements and "I did this myself" statements are the user's own.
+    if "arbitrat" in lo_label or "personally completed" in lo_label:
+        return (None, "user_needed")
+    # The saved GPA is undergraduate only; never repeat it for degrees not held.
+    if "gpa" in lo_label and re.search(r"(?<!under)graduate|doctora|phd|master", lo_label):
+        none = _match_option(values, "n/a", "not applicable", "none")
+        return (none, "matched") if none is not None else (None, "user_needed")
+
     # Saved answers win over broad defaults and are remapped to this form's ids.
     learned = _saved_answer(p.custom_answers, label, cat, values)
     if learned is not None:

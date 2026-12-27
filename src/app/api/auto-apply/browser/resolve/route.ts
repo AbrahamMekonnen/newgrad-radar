@@ -346,6 +346,12 @@ export async function POST(request: NextRequest) {
     if (/start date year|education start year|year.*start/.test(q)
       && pick(f, educationDateField ? educationStartYear : datePart(employmentStartDate, 'year'), 'saved',
         educationDateField ? 'Split the confirmed education start date into its year' : 'Split the confirmed employment start date into its year')) continue;
+    if (/\bgpa\b|grade point average/.test(q) && /(^|\s)graduate|doctora|phd|master/.test(q)) {
+      // The saved GPA is undergraduate only.
+      const none = optionLabels(f).find((label) => /n\/?a|not applicable|none/i.test(label));
+      if (none && pick(f, none, 'policy', 'No graduate degree')) continue;
+      unresolved.push(f); continue;
+    }
     if (/\bgpa\b|grade point average/.test(q)
       && pick(f, profile?.education_gpa, 'profile', 'Matched the confirmed cumulative GPA')) continue;
     if (/expected graduation date.*2028 or later/.test(q)) {

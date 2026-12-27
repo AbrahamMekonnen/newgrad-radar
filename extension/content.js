@@ -1387,6 +1387,19 @@
         + (diagnostics.length === 1 ? '' : 's') + '. Review the listed blockers and restart this application.', true);
       return false;
     }
+    // The form is complete, but only the user ever sends it. There is no setting
+    // that turns this off.
+    const userAlwaysSubmits = true;
+    if (userAlwaysSubmits) {
+      if (data.browserWorker) await send({ type: 'PROGRESS', stage: 'waiting_for_user',
+        detail: { filled: (data.fields || []).length, total: (data.fields || []).length,
+          detail: 'Filled in. Check it in Chrome, then press Submit yourself.' } });
+      data.stopAutomation = true;
+      persist(data);
+      submit.scrollIntoView?.({ block: 'center' });
+      banner('Everything is filled in. Check the answers, then press Submit yourself. To skip this job, close the tab.');
+      return false;
+    }
     data.submitAttempts = (data.submitAttempts || 0) + 1;
     data.lastSubmitAttemptAt = now;
     persist(data);
@@ -1514,6 +1527,31 @@
             }),
           },
         });
+      }
+      if (data.browserWorker) {
+        // The user can press Submit after automation has stopped. Remember it, so
+        // the confirmation page is recorded as a real submission.
+        let confirmTimer;
+        const userSubmitted = () => {
+          data.submitAttempts = Math.max(1, Number(data.submitAttempts || 0));
+          persist(data);
+          clearInterval(confirmTimer);
+          let checks = 0;
+          confirmTimer = setInterval(async () => {
+            if (data.reported || ++checks > 120) { clearInterval(confirmTimer); return; }
+            if (!isSuccessPage(data)) return;
+            clearInterval(confirmTimer);
+            try {
+              await reportSuccess(data);
+              banner('Application submitted. HireRadar recorded it.');
+            } catch (error) { banner(error.message || 'Could not record the submission.', true); }
+          }, 1500);
+        };
+        document.addEventListener('click', (event) => {
+          if (!event.isTrusted) return;
+          const button = event.target?.closest?.('button, input[type="submit"]');
+          if (button && /^(submit|send|apply|complete)\b/.test(normalize(button.textContent || button.value || ''))) userSubmitted();
+        }, true);
       }
       const completed = new Set();
       const preparedLedger = ATS?.createFieldLedger?.(1);
