@@ -43,7 +43,6 @@ FIELD_PATTERNS = {
         "field_names": [
             "first_name", "firstName", "fname", "givenName", "given_name",
             "legalNameSection_firstName", "preferredNameSection_firstName",
-            "_systemfield_name",  # Ashby (contains full name)
         ],
         "profile_field": "first_name",
         "resolution": "profile",
@@ -72,6 +71,7 @@ FIELD_PATTERNS = {
         ],
         "field_names": [
             "name", "fullName", "full_name", "candidateName", "applicantName",
+            "_systemfield_name",  # Ashby's single name box
         ],
         "profile_field": "full_name",  # Computed from first_name + last_name
         "resolution": "profile",
