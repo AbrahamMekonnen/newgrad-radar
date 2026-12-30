@@ -43,6 +43,7 @@ export async function GET() {
         .from('jobs')
         .select('*')
         .in('id', topJobIds)
+        .eq('job_field', 'tech')
         .eq('is_active', true);
 
       trendingJobs = (trendingJobsData || []).map((job) => ({
@@ -59,6 +60,7 @@ export async function GET() {
     const { data: closingJobsData } = await supabase
       .from('jobs')
       .select('*')
+      .eq('job_field', 'tech')
       .eq('is_active', true)
       .not('deadline', 'is', null)
       .gte('deadline', today.toISOString().split('T')[0])

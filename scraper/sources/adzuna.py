@@ -220,7 +220,12 @@ def _fetch_adzuna_page(
     try:
         response_text = cached_request(full_url, fetch_fn, ttl=ADZUNA_CACHE_TTL)
         if not response_text:
-            return [], 0, 0
+            # cached_request hides HTTP errors; ask once more so the reason shows.
+            check = requests.get(url, params=params, headers=get_stealth_headers(url), timeout=REQUEST_TIMEOUT)
+            if check.status_code >= 400:
+                print(f"Adzuna HTTP {check.status_code}: {check.text[:200]}")
+                return [], 0, 0
+            response_text = check.text
 
         import json
         data = json.loads(response_text)

@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import { createClient } from '@/lib/supabase/client';
+import { FIELD_PREF_KEY } from '@/lib/social-work';
 import { ResumeAutofill } from '@/components/autoapply';
 import { GettingStartedChecklist, type OnboardStateFlags } from './GettingStarted';
 import { startProductTour } from './ProductTour';
@@ -62,6 +63,8 @@ export function OnboardingFlow() {
     let cancelled = false;
     const consider = (u: { id: string; email?: string } | null) => {
       if (cancelled || !u) return;
+      // The tour covers tech roles; social work users go straight to their board.
+      try { if (localStorage.getItem(FIELD_PREF_KEY) === 'social_work') return; } catch { /* ignore */ }
       setUser({ id: u.id, email: u.email || '' });
       loadFlags(u.id);
       // Gate PER USER (not per browser) so a different account in the same

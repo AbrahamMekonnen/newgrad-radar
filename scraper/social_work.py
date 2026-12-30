@@ -16,6 +16,8 @@ import html
 import json
 import re
 import sys
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from typing import Optional
@@ -23,6 +25,7 @@ from typing import Optional
 import requests
 
 from companies import generate_company_slug
+from db import is_us_location
 from sources.adzuna import fetch_adzuna
 from sources.greenhouse import fetch_greenhouse
 from sources.usajobs import fetch_usajobs
@@ -41,7 +44,6 @@ WORKDAY_EMPLOYERS = [
     (WorkdayConfig("centene", 5, "centene", "Centene", "Centene_External"), None),
     (WorkdayConfig("caresource", 1, "caresource", "CareSource", "CareSource"), None),
     (WorkdayConfig("centerstone", 5, "centerstone", "Centerstone", "CenterstoneCareers"), None),
-    (WorkdayConfig("bcfs", 5, "bcfs", "Compass Connections", "CC_Careers"), None),
     (WorkdayConfig("nationwidechildrens", 5, "nationwidechildrens", "Nationwide Children's Hospital", "nchcareers"), "OH"),
     (WorkdayConfig("promedica", 12, "promedica", "ProMedica", "External_Careers"), None),
     (WorkdayConfig("brownhealth", 12, "brownhealth", "Brown University Health", "External_Careers"), None),
@@ -54,7 +56,8 @@ WORKDAY_EMPLOYERS = [
     (WorkdayConfig("catalight", 1, "catalight", "Catalight", "Catalight"), None),
     (WorkdayConfig("arkansasprovidercoalition", 503, "arkansasprovidercoalition", "Arkansas Provider Coalition", "arkansasprovidercoalitioncareers"), "AR"),
 ]
-WORKDAY_SEARCHES = ["social worker", "BSW", "case manager", "care coordinator", "family services"]
+WORKDAY_SEARCHES = ["social worker", "BSW", "case manager", "care coordinator"]
+WORKDAY_PAUSE = 1.6      # seconds between Workday requests, all employers together
 
 GREENHOUSE_EMPLOYERS = {
     "housingplus": "HousingPlus",
@@ -90,7 +93,7 @@ TITLE_OK = re.compile(
     re.I)
 TITLE_NO = re.compile(
     r"\b(rn|r\.n\.|lpn|bsn|nurse|nursing|np|physician|doctor|md|pharmac\w*|therapist|therapy|counselor|psycholog\w*|psychiatrist)\b"
-    r"|\b(lcsw|licsw|lmsw|lcsw-c|lgsw|lisw|lsw-c|lpc|lmft|lmhc|lcpc)\b|licensed clinical|clinical social work"
+    r"|\bl?l?msw\b|master'?s|independent(ly)? licensed|\b(lcsw|licsw|lmsw|lcsw-c|lgsw|lisw|lsw-c|lpc|lmft|lmhc|lcpc)\b|licensed clinical|clinical social work"
     r"|\b(senior|sr\.?|lead|supervisor|director|manager of|vice president|vp|head of|chief|principal|president)\b(?! services| center| living| housing)"
     r"|\b(intern|internship|practicum|fellow|volunteer|student)\b"
     r"|personal injury|claims|legal|attorney|paralegal|litigation|software|engineer|developer|data |ai training|sales|marketing|account(ing|ant)|insurance agent"
@@ -104,6 +107,7 @@ LICENSE = re.compile(r"\blbsw\b|\blsw\b|\blicensed (bachelor|social work)|\bsoci
 LICENSE_SOFT = re.compile(r"(preferred|not required|within \d+|eligible|obtain|a plus)", re.I)
 YEARS = re.compile(r"(\d{1,2}|one|two|three|four|five|six|seven|eight|ten)\s*(?:\(\d+\)\s*)?(?:\+|plus|or more|to \d+|\s*[-–]\s*\d+)?\s*(?:\(?\+?\)?\s*)?years?[’'`]?\s*(?:of\s+)?(?:[\w/,&-]+\s+){0,7}?experience", re.I)
 WORDS = {w: n for n, w in enumerate("zero one two three four five six seven eight nine ten".split())}
+NURSE_ONLY = re.compile(r"\b(registered nurse|r\.?n\.? licen[sc]e|licensed (as a )?(rn|registered nurse)|nursing degree|bsn)\b", re.I)
 EXCLUDED_PLACE = re.compile(r"harrisonburg|rockingham (county|memorial)", re.I)
 
 STATES = {
@@ -129,7 +133,8 @@ def title_matches(title: str) -> bool:
     if not TITLE_OK.search(title):
         return False
     # "Clinical Social Worker, BSW" is a bachelor's job despite the word "clinical".
-    probe = re.sub(r"clinical social work", "social work", title, flags=re.I) if BSW_TITLE.search(title) else title
+    # and "BSW or MSW" is open to both.
+    probe = re.sub(r"clinical (?=social work)|\bl?msw\b|master'?s", "", title, flags=re.I) if BSW_TITLE.search(title) else title
     return not TITLE_NO.search(probe)
 
 
@@ -156,6 +161,8 @@ def years_required(text: str) -> Optional[int]:
 
 def assess(title: str, text: str) -> Optional[dict]:
     """Can a new BSW apply? None = no. Otherwise the badges to show."""
+    if NURSE_ONLY.search(text) and not re.search(r"social work|human services|bsw", text, re.I):
+        return None
     bachelors = bool(BSW_TITLE.search(title) or BACHELORS.search(text))
     if not bachelors and MASTERS.search(text):
         return None
@@ -186,14 +193,18 @@ def pay_from_text(text: str) -> tuple[Optional[str], Optional[int], Optional[int
         if lo > hi:
             continue
         if 10 <= lo <= 90 and hi <= 120:
-            return f"${lo:,.2f}–${hi:,.2f} an hour", round(lo * 2080), round(hi * 2080)
+            return (f"${lo:,.2f}–${hi:,.2f} an hour" if hi > lo else f"${lo:,.2f} an hour"), round(lo * 2080), round(hi * 2080)
         if 20000 <= lo <= 160000 and hi <= 250000:
-            return f"${lo:,.0f}–${hi:,.0f} a year", round(lo), round(hi)
+            return (f"${lo:,.0f}–${hi:,.0f} a year" if hi > lo else f"${lo:,.0f} a year"), round(lo), round(hi)
     return None, None, None
 
 
 def clean_location(raw: str, home_state: Optional[str]) -> tuple[str, bool]:
     raw = re.sub(r"\s+", " ", raw or "").strip()
+    # "Lynn, Massachusetts" -> "Lynn, MA"; "Fort Riley, Kansas, Kansas" -> "Fort Riley, KS"
+    raw = re.sub(r",\s*United States( of America)?$", "", raw)
+    for name in sorted(STATES, key=len, reverse=True):
+        raw = re.sub(rf",\s*{name}(\s*,\s*{name})*(?=\s*(;|,|$))", f", {STATES[name]}", raw, flags=re.I)
     remote = bool(re.search(r"remote|work from home|telework", raw, re.I))
     lower = raw.lower()
     if not ABBR.search(raw):
@@ -213,7 +224,7 @@ def make_job(company: str, title: str, location: str, url: str, source: str, pos
     title = re.sub(r"\s+", " ", strip_html(title)).strip()
     if not (title and url.startswith("http") and title_matches(title)):
         return None
-    if EXCLUDED_PLACE.search(location or ""):
+    if EXCLUDED_PLACE.search(location or "") or not is_us_location(location) or re.search(r"\bguam\b", location or "", re.I):
         return None
     fit = assess(title, text)
     if fit is None:
@@ -242,14 +253,30 @@ def workday_url(cfg: WorkdayConfig, path: str) -> str:
     return f"https://{cfg.subdomain}.wd{cfg.datacenter}.myworkdayjobs.com/en-US/{cfg.site}{path}"
 
 
+_workday_lock = threading.Lock()
+
+
+def workday_pause() -> None:
+    """Workday throttles by caller across employers, so all requests share one pace."""
+    with _workday_lock:
+        time.sleep(WORKDAY_PAUSE)
+
+
 def workday_detail(cfg: WorkdayConfig, path: str) -> dict:
     url = f"https://{cfg.subdomain}.wd{cfg.datacenter}.myworkdayjobs.com/wday/cxs/{cfg.tenant}/{cfg.site}{path}"
-    try:
-        r = requests.get(url, headers={"Accept": "application/json", "User-Agent": "Mozilla/5.0"}, timeout=30)
-        r.raise_for_status()
-        return r.json().get("jobPostingInfo") or {}
-    except (requests.RequestException, ValueError):
-        return {}
+    for attempt in range(3):
+        workday_pause()
+        try:
+            r = requests.get(url, headers={"Accept": "application/json", "User-Agent": "Mozilla/5.0"}, timeout=30)
+            if r.status_code == 429:
+                wait = r.headers.get("Retry-After", "")
+                time.sleep(min(int(wait), 60) if wait.isdigit() else 15 * (attempt + 1))
+                continue
+            r.raise_for_status()
+            return r.json().get("jobPostingInfo") or {}
+        except (requests.RequestException, ValueError):
+            return {}
+    return {}
 
 
 def too_old(posted_text: str) -> bool:
@@ -263,6 +290,7 @@ def from_workday(entry, known: dict) -> tuple[str, bool, list[dict]]:
     scraper = WorkdayScraper(use_stealth=False, use_cache=False)
     raw: dict[str, dict] = {}
     for search in WORKDAY_SEARCHES:
+        workday_pause()
         for job in scraper.fetch_company(cfg, limit=40, search_text=search):
             if job.get("external_path"):
                 raw.setdefault(job["external_path"], job)
@@ -275,6 +303,8 @@ def from_workday(entry, known: dict) -> tuple[str, bool, list[dict]]:
             out.append(known[url])
             continue
         info = workday_detail(cfg, path)
+        if not info:  # requirements unknown: try again tomorrow rather than guess
+            continue
         country = ((info.get("jobRequisitionLocation") or {}).get("country") or info.get("country") or {}).get("descriptor", "")
         if country and "united states" not in country.lower():
             continue
@@ -323,7 +353,7 @@ def from_usajobs() -> list[dict]:
 def collect(known: dict) -> tuple[list[dict], set[str]]:
     """All jobs found, and the employers whose full listing was read."""
     jobs, read = [], set()
-    with ThreadPoolExecutor(max_workers=6) as pool:
+    with ThreadPoolExecutor(max_workers=3) as pool:
         futures = [(e[0].display_name, pool.submit(from_workday, e, known)) for e in WORKDAY_EMPLOYERS]
         futures += [(name, pool.submit(from_greenhouse, token, name)) for token, name in GREENHOUSE_EMPLOYERS.items()]
         for label, future in futures:

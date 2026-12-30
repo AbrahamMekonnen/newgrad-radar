@@ -232,6 +232,7 @@ export function useJobFilterCounts(
       const { data, error: fetchError } = await supabase
         .from('jobs')
         .select('tier, role_types, sponsorship_status')
+        .eq('job_field', 'tech')
         .eq('is_active', true)
         .neq('is_job', false); // exclude enricher-flagged non-jobs
 

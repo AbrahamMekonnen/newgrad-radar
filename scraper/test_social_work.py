@@ -8,13 +8,14 @@ import social_work as sw
 @pytest.mark.parametrize("title,ok", [
     ("Medical Social Worker - BSW", True), ("Clinical Social Worker, BSW", True), ("Case Manager", True),
     ("Foster Care Case Manager", True), ("Care Coordinator, Remote", True), ("Victim Advocate", True),
-    ("Senior Services Case Manager", True), ("Housing Navigator", False), ("Housing Specialist", True),
+    ("Senior Services Case Manager", True), ("Housing Navigator", True), ("Housing Specialist", True),
     ("Social Worker LCSW", False), ("Clinical Social Worker", False), ("RN Case Manager", False),
     ("Personal Injury Case Manager III", False), ("Case Manager Supervisor", False), ("Social Work Intern", False),
-    ("Software Engineer", False), ("Sr. Social Worker", False),
+    ("Software Engineer", False), ("Sr. Social Worker", False), ("Social Worker MSW Home Health", False),
+    ("Social Worker, BSW or MSW", True), ("Oncology Social Worker LLMSW", False),
 ])
 def test_titles(title, ok):
-    assert sw.title_matches(title) is (ok if title != "Housing Navigator" else True)
+    assert sw.title_matches(title) is ok
 
 
 def test_degree_rules():
@@ -46,6 +47,9 @@ def test_location():
     assert sw.clean_location("Remote-IL", None) == ("Remote-IL, IL", True)
     assert sw.clean_location("Charleston, West Virginia", None)[0].endswith(", WV")
     assert sw.clean_location("Flower Hospital", "OH")[0] == "Flower Hospital, OH"
+    assert sw.clean_location("Lynn, Massachusetts", None)[0] == "Lynn, MA"
+    assert sw.clean_location("Fort Riley, Kansas, Kansas", None)[0] == "Fort Riley, KS"
+    assert sw.clean_location("New York, New York", None)[0] == "New York, NY"
     assert sw.clean_location("Norfolk, VA", None) == ("Norfolk, VA", False)
 
 
@@ -53,3 +57,12 @@ def test_harrisonburg_is_left_out():
     args = ("Agency", "Case Manager", "Harrisonburg, VA", "https://x.org/1", "adzuna", date.today().isoformat(), "Bachelor's degree")
     assert sw.make_job(*args) is None
     assert sw.make_job(args[0], args[1], "Roanoke, VA", *args[3:])["job_field"] == "social_work"
+
+
+def test_nurse_only_jobs_are_left_out():
+    assert sw.assess("Case Manager", "Registered Nurse required. Bachelor's degree in nursing.") is None
+    assert sw.assess("Case Manager", "Registered nurse or bachelor's in social work.") is not None
+
+
+def test_outside_the_us():
+    assert sw.make_job("Navy", "Victim Advocate", "Camp Foster, Japan", "https://x.org/1", "usajobs", None, "") is None

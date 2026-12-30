@@ -21,6 +21,9 @@ import { CompanyLogos } from '@/components/dashboard/CompanyLogos';
 import { StatsCards } from '@/components/dashboard/StatsCards';
 import { EmptyState } from '@/components/dashboard/EmptyState';
 import { JobCardSkeleton, Skeleton } from '@/components/ui/Skeleton';
+import { FieldSwitch, type JobField } from '@/components/social-work/FieldSwitch';
+import { SocialWorkBoard } from '@/components/social-work/SocialWorkBoard';
+import { FIELD_PREF_KEY, SOCIAL_WORK_HREF } from '@/lib/social-work';
 import { useStreak, useSupabaseRealtime, useOptimisticJobs, useJobFilterCounts } from '@/hooks';
 
 // Dynamic imports for heavy components that aren't needed immediately
@@ -133,6 +136,23 @@ export default function HomePage() {
     const c = new URLSearchParams(window.location.search).get('company');
     if (c) setCompanyParam(c.toLowerCase());
   }, []);
+  // Which board to show. ?field=social_work is a shareable link; the choice is
+  // remembered so returning visitors land on their own board.
+  const [jobField, setJobField] = useState<JobField | null>(null);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    let field: JobField = params.get('field') === 'social_work' ? 'social_work' : 'tech';
+    try {
+      if (!params.has('field') && !params.has('company') && localStorage.getItem(FIELD_PREF_KEY) === 'social_work') field = 'social_work';
+      if (params.has('field')) localStorage.setItem(FIELD_PREF_KEY, field);
+    } catch { /* not remembered */ }
+    setJobField(field);
+  }, []);
+  const changeJobField = (field: JobField) => {
+    try { localStorage.setItem(FIELD_PREF_KEY, field); } catch { /* not remembered */ }
+    window.history.replaceState(null, '', field === 'social_work' ? SOCIAL_WORK_HREF : '/');
+    setJobField(field);
+  };
   const clearCompanyFilter = () => {
     setCompanyParam(null);
     setCompanyLabel('');
@@ -253,6 +273,7 @@ export default function HomePage() {
         .from('jobs')
         .select('id')
         .in('company_slug', companySlugs)
+        .eq('job_field', 'tech')
         .eq('is_active', true);
 
       if (companyJobs) {
@@ -272,6 +293,7 @@ export default function HomePage() {
     let query = supabase
       .from('jobs')
       .select('*')
+      .eq('job_field', 'tech')
       .eq('is_active', true)
       // Hide listings the enricher flagged as non-jobs (conferences/events/ads).
       .neq('is_job', false);
@@ -1065,8 +1087,22 @@ export default function HomePage() {
 
   const optimisticSavedJobIds = getOptimisticSavedJobIds();
 
+  if (jobField !== 'tech') {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {jobField && (
+          <>
+            <FieldSwitch field={jobField} onChange={changeJobField} />
+            <SocialWorkBoard />
+          </>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <FieldSwitch field={jobField} onChange={changeJobField} />
       {/* Hero Section - For logged-in users */}
       {isLoggedIn && (
         <HeroSection

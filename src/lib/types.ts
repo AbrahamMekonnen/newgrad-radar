@@ -81,6 +81,7 @@ export interface Job {
   posted: string | null;
   deadline: string | null;
   is_active: boolean;
+  job_field?: 'tech' | 'social_work';
   created_at: string;
   updated_at: string;
   salary_min: number | null;
