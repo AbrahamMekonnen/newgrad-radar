@@ -99,7 +99,7 @@ TITLE_NO = re.compile(
     r"|\b(senior|sr\.?|lead|supervisor|director|manager of|vice president|vp|head of|chief|principal|president)\b(?! services| center| living| housing)"
     r"|\b(intern|internship|practicum|fellow|volunteer|student)\b"
     r"|personal injury|claims|legal|attorney|paralegal|litigation|software|engineer|developer|data |ai training|sales|marketing|account(ing|ant)|insurance agent"
-    r"|billing|coder|coding|revenue|product|loan|mortgage|crisis communications|patient advocate.{0,20}(call|billing)|security officer|assistant professor|faculty", re.I)
+    r"|billing|coder|coding|revenue|product|loan|mortgage|crisis communications|patient advocate.{0,20}(call|billing)|security officer|food service|assistant professor|faculty", re.I)
 BSW_TITLE = re.compile(r"\bbsw\b|\blbsw\b|bachelor", re.I)
 
 MASTERS = re.compile(r"\bmsw\b|master'?s?’?s?\s+(of|in|degree|level|prepared)|graduate degree|\blcsw\b|\blicsw\b|\blmsw\b", re.I)

@@ -83,27 +83,12 @@ def parse_adzuna_date(date_str: Optional[str]) -> Optional[str]:
 
 
 def _validate_job(job: dict) -> tuple[bool, dict]:
-    """Validate a single job using production infrastructure.
+    """A job needs a title and a link.
 
-    Uses validate_question() from scraper_infra for data quality checks.
-    Falls back to pass-through validation when infrastructure unavailable.
+    Do NOT use validate_question() here: it checks interview-question text and
+    rejected every job title, so Adzuna silently returned nothing.
     """
-    if not INFRASTRUCTURE_AVAILABLE:
-        return True, job
-
-    try:
-        is_valid, cleaned_data, errors = validate_question({
-            'content': job.get('title', '') + ' ' + job.get('description', ''),
-            'company': job.get('company', ''),
-            'source': 'adzuna',
-        })
-        if is_valid:
-            # Merge cleaned data
-            job['company'] = cleaned_data.get('company', job.get('company', ''))
-            return True, job
-        return False, job
-    except Exception:
-        return True, job  # Pass through on error
+    return bool(job.get("title") and job.get("url")), job
 
 
 def fetch_adzuna(
