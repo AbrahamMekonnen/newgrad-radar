@@ -25,6 +25,7 @@ import requests
 from companies import generate_company_slug
 from db import is_us_location
 from sources.adzuna import fetch_adzuna
+from sources.employer_feeds import FEEDS
 from sources.greenhouse import fetch_greenhouse
 from sources.usajobs import fetch_usajobs
 from sources.workday import WorkdayConfig
@@ -32,6 +33,7 @@ from sources.workday import WorkdayConfig
 FIELD = "social_work"
 MAX_YEARS = 3           # skip jobs asking for more experience than this
 MAX_AGE_DAYS = 60       # skip postings older than this
+MAX_AGE_DIRECT = 180    # employers' own feeds only list jobs that are still open
 STALE_DAYS = 14         # close a job no source has shown for this long
 DELETE_CLOSED_DAYS = 30 # delete closed jobs nobody saved after this long
 
@@ -67,7 +69,36 @@ GREENHOUSE_EMPLOYERS = {
     "ennoblecare": "Ennoble Care",
     "larkinstreetyouthservices": "Larkin Street Youth Services",
     "westcoastchildrensclinic": "WestCoast Children's Clinic",
+    "upwardhealth": "Upward Health",
+    "waymark": "Waymark",
+    "crestwoodcareers": "Crestwood Behavioral Health",
+    "lighthousebehavioralhealthsolutions": "Lighthouse Behavioral Health Solutions",
+    "strivehealth": "Strive Health",
+    "aspirehealthalliance": "Aspire Health Alliance",
+    "fronteracare": "FronteraCare",
 }
+
+# (hiring system, employer token, name)
+FEED_EMPLOYERS = [
+    ("lever", "wr", "World Relief"),
+    ("lever", "coloradocoalition", "Colorado Coalition for the Homeless"),
+    ("lever", "glide", "GLIDE"),
+    ("lever", "advocate", "Advocate"),
+    ("ashby", "vynca", "Vynca"),
+    ("ashby", "sailorhealth", "Sailor Health"),
+    ("ashby", "fira-health", "Adaptive Home Health"),
+    ("ashby", "abby-care", "Abby Care"),
+    ("ashby", "miramace", "Mira Mace"),
+    ("smartrecruiters", "STJOSEPHCENTER", "St. Joseph Center"),
+    ("smartrecruiters", "dungarvin", "Dungarvin"),
+    ("smartrecruiters", "PositiveCare1", "Positive Care"),
+    ("smartrecruiters", "HumanServiceAgency", "Human Service Agency"),
+    ("breezyhr", "compass-family-services", "Compass Family Services"),
+    ("breezyhr", "kitsap-community-resources", "Kitsap Community Resources"),
+    ("breezyhr", "community-partners-in-action", "Community Partners in Action"),
+    ("bamboohr", "violenceinterventionprogram", "Violence Intervention Program"),
+]
+DIRECT_SOURCES = {"greenhouse", *FEEDS}  # these list every open job, so a missing job is a closed job
 
 # Adzuna covers the rest of the country (free tier: 1,000 calls a month; this
 # makes at most 20 a day, which leaves room for the tech board's 10).
@@ -77,7 +108,8 @@ ADZUNA_SEARCHES = [  # (words, place)
     ("victim advocate", None), ("housing case manager", None),
     ("social worker", "Virginia"), ("case manager", "Virginia"), ("family services specialist", "Virginia"),
 ]
-USAJOBS_SEARCHES = ["social services", "victim advocate", "family advocacy"]
+USAJOBS_SEARCHES = ["social services", "victim advocate", "family advocacy", "case manager", "human services",
+                    "care coordinator", "family support", "outreach specialist"]
 
 # --- Which titles are social work ------------------------------------------
 CATEGORIES = [
@@ -96,7 +128,7 @@ TITLE_OK = re.compile(
     r"|(eligibility|benefits program).{0,12}(worker|specialist)|resident services|protective services|patient navigator|intake (specialist|coordinator|worker)",
     re.I)
 TITLE_NO = re.compile(
-    r"\b(rn|r\.n\.|lpn|bsn|nurse|nursing|np|physician|doctor|md|pharmac\w*|therapist|therapy|counselor|psycholog\w*|psychiatrist)\b"
+    r"\b(rn|r\.n\.|lpn|lvn|lpt|cna|bsn|nurse|nursing|np|physician|doctor|md|pharmac\w*|therapist|therapy|counselor|psycholog\w*|psychiatrist)\b"
     r"|\bl?l?msw\b|master'?s|independent(ly)? licensed|\b(lcsw|licsw|lmsw|lcsw-c|lgsw|lisw|lsw-c|lpc|lmft|lmhc|lcpc)\b|licensed clinical|clinical social work"
     r"|\b(senior|sr\.?|lead|supervisor|director|manager of|manager, social work|vice president|vp|head of|chief|principal|president)\b(?! services| center| living| housing)"
     r"|\b(intern|internship|practicum|fellow|volunteer|student)\b"
@@ -235,7 +267,7 @@ def make_job(company: str, title: str, location: str, url: str, source: str, pos
     fit = assess(title, text)
     if fit is None:
         return None
-    if posted and posted[:10] < (date.today() - timedelta(days=MAX_AGE_DAYS)).isoformat():
+    if posted and posted[:10] < (date.today() - timedelta(days=MAX_AGE_DIRECT if source in DIRECT_SOURCES else MAX_AGE_DAYS)).isoformat():
         return None
     loc, loc_remote = clean_location(location, home_state)
     remote = remote or loc_remote or bool(re.search(r"\bremote\b", title, re.I))
@@ -339,6 +371,17 @@ def from_greenhouse(token: str, name: str) -> tuple[str, bool, list[dict]]:
     return name, bool(raw), [j for j in out if j]
 
 
+def from_feed(system: str, token: str, name: str, known: dict) -> tuple[str, bool, list[dict]]:
+    ok, raw = FEEDS[system](token, title_matches, known)
+    out = []
+    for j in raw:
+        if j["url"] in known:
+            out.append(known[j["url"]])
+        elif not j["country"] or j["country"].lower() in ("us", "usa", "united states", "united states of america"):
+            out.append(make_job(name, j["title"], j["location"], j["url"], system, j["posted"], strip_html(j["description"]), remote=j["remote"]))
+    return name, ok, [j for j in out if j]
+
+
 def adzuna_location(job: dict) -> Optional[str]:
     """"Bedford, VA" from Adzuna's area list; None for places outside the US states."""
     area = [a for a in (job.get("area") or []) if a]
@@ -386,6 +429,7 @@ def collect(known: dict) -> tuple[list[dict], set[str]]:
     # Start at a different employer each day, so none is always last in line.
     shift = date.today().toordinal() * 5 % len(WORKDAY_EMPLOYERS)
     tasks = [(name, lambda t=token, n=name: from_greenhouse(t, n)) for token, name in GREENHOUSE_EMPLOYERS.items()]
+    tasks += [(name, lambda s=system, t=token, n=name: from_feed(s, t, n, known)) for system, token, name in FEED_EMPLOYERS]
     tasks += [(e[0].display_name, lambda e=e: from_workday(e, known)) for e in WORKDAY_EMPLOYERS[shift:] + WORKDAY_EMPLOYERS[:shift]]
     for label, task in tasks:
         try:
@@ -397,9 +441,12 @@ def collect(known: dict) -> tuple[list[dict], set[str]]:
         if ok:
             read.add(name)
         jobs += found
+    direct = {j["company_slug"] for j in jobs}
     for label, fetch in (("Adzuna", from_adzuna), ("USAJOBS", from_usajobs)):
         try:
             found = fetch()
+            # The employer's own link beats a search site's copy of the same job.
+            found = [j for j in found if j["company_slug"] not in direct]
             print(f"  {label}: {len(found)} kept")
             jobs += found
         except Exception as e:
@@ -427,7 +474,7 @@ def save(client, jobs: list[dict], existing: dict, read: set[str]) -> None:
 
     stale = (now - timedelta(days=STALE_DAYS)).isoformat()
     gone = [r["id"] for r in existing.values() if r["is_active"] and r["id"] not in ids and (
-        r["updated_at"] < stale or (r["source"] == "greenhouse" and r["company_name"] in read))]
+        r["updated_at"] < stale or (r["source"] in DIRECT_SOURCES and r["company_name"] in read))]
     for i in range(0, len(gone), 200):
         client.table("jobs").update({"is_active": False, "updated_at": now.isoformat()}).in_("id", gone[i:i + 200]).execute()
 

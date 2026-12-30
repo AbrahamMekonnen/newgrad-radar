@@ -15,6 +15,7 @@ on:
       - "scraper/social_work.py"
       - "scraper/test_social_work.py"
       - "scraper/sources/adzuna.py"
+      - "scraper/sources/employer_feeds.py"
       - ".github/workflows/social_work.yml"
 
 permissions:

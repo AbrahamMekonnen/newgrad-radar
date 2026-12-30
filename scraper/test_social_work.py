@@ -79,3 +79,20 @@ def test_rockingham_only_excluded_in_virginia():
     assert sw.EXCLUDED_PLACE.search("Rockingham County, Virginia, US")
     assert sw.EXCLUDED_PLACE.search("Rockingham County, VA")
     assert not sw.EXCLUDED_PLACE.search("Rockingham County, NC")
+
+
+def test_feed_jobs(monkeypatch):
+    rows = [
+        {"title": "Case Manager", "url": "https://x/1", "location": "Denver, CO", "posted": date.today().isoformat(), "remote": False, "country": "US", "description": "Bachelor's degree required"},
+        {"title": "Case Manager", "url": "https://x/2", "location": "Toronto", "posted": None, "remote": False, "country": "CA", "description": ""},
+        {"title": "Case Manager", "url": "https://x/3", "location": "", "posted": None, "remote": False, "country": None, "description": ""},
+    ]
+    monkeypatch.setitem(sw.FEEDS, "lever", lambda token, wanted, known: (True, rows))
+    known = {"https://x/3": {"id": "kept"}}
+    name, ok, jobs = sw.from_feed("lever", "t", "Agency", known)
+    assert ok and [j["id"] == "kept" for j in jobs] == [False, True]
+    assert jobs[0]["source"] == "lever" and "bachelors_ok" in jobs[0]["badges"]
+
+
+def test_nursing_assistant_titles_are_left_out():
+    assert not sw.title_matches("LVN Case Manager")
