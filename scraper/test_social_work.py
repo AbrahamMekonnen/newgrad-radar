@@ -66,3 +66,16 @@ def test_nurse_only_jobs_are_left_out():
 
 def test_outside_the_us():
     assert sw.make_job("Navy", "Victim Advocate", "Camp Foster, Japan", "https://x.org/1", "usajobs", None, "") is None
+
+
+def test_adzuna_location():
+    assert sw.adzuna_location({"area": ["US", "Virginia", "Bedford County", "Bedford"]}) == "Bedford, VA"
+    assert sw.adzuna_location({"area": ["US", "Virginia"]}) == "Virginia"
+    assert sw.clean_location("Virginia", None)[0] == "Virginia, VA"
+    assert sw.adzuna_location({"area": ["US", "Puerto Rico", "Ponce"]}) is None
+
+
+def test_rockingham_only_excluded_in_virginia():
+    assert sw.EXCLUDED_PLACE.search("Rockingham County, Virginia, US")
+    assert sw.EXCLUDED_PLACE.search("Rockingham County, VA")
+    assert not sw.EXCLUDED_PLACE.search("Rockingham County, NC")

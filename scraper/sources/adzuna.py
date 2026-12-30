@@ -266,6 +266,10 @@ def _fetch_adzuna_page(
             "salary_max": salary_max,
             "country": country,
             "description": job.get("description", ""),
+            # e.g. ["US", "Virginia", "Bedford County", "Bedford"]
+            "area": location_obj.get("area") if isinstance(location_obj, dict) else None,
+            # "1" when Adzuna estimated the salary instead of the employer stating it
+            "salary_is_predicted": str(job.get("salary_is_predicted", "0")) == "1",
         }
 
         # Validate job

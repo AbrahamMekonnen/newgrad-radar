@@ -70,10 +70,12 @@ GREENHOUSE_EMPLOYERS = {
 }
 
 # Adzuna covers the rest of the country (free tier: 1,000 calls a month; this
-# makes at most 14 a day).
-ADZUNA_SEARCHES = [
-    "BSW", "social worker bachelor", "case manager social work", "care coordinator social work",
-    "foster care case manager", "victim advocate", "housing case manager",
+# makes at most 20 a day, which leaves room for the tech board's 10).
+ADZUNA_SEARCHES = [  # (words, place)
+    ("BSW", None), ("social worker bachelor", None), ("case manager social work", None),
+    ("care coordinator social work", None), ("foster care case manager", None),
+    ("victim advocate", None), ("housing case manager", None),
+    ("social worker", "Virginia"), ("case manager", "Virginia"), ("family services specialist", "Virginia"),
 ]
 USAJOBS_SEARCHES = ["social services", "victim advocate", "family advocacy"]
 
@@ -96,7 +98,7 @@ TITLE_OK = re.compile(
 TITLE_NO = re.compile(
     r"\b(rn|r\.n\.|lpn|bsn|nurse|nursing|np|physician|doctor|md|pharmac\w*|therapist|therapy|counselor|psycholog\w*|psychiatrist)\b"
     r"|\bl?l?msw\b|master'?s|independent(ly)? licensed|\b(lcsw|licsw|lmsw|lcsw-c|lgsw|lisw|lsw-c|lpc|lmft|lmhc|lcpc)\b|licensed clinical|clinical social work"
-    r"|\b(senior|sr\.?|lead|supervisor|director|manager of|vice president|vp|head of|chief|principal|president)\b(?! services| center| living| housing)"
+    r"|\b(senior|sr\.?|lead|supervisor|director|manager of|manager, social work|vice president|vp|head of|chief|principal|president)\b(?! services| center| living| housing)"
     r"|\b(intern|internship|practicum|fellow|volunteer|student)\b"
     r"|personal injury|claims|legal|attorney|paralegal|litigation|software|engineer|developer|data |ai training|sales|marketing|account(ing|ant)|insurance agent"
     r"|billing|coder|coding|revenue|product|loan|mortgage|crisis communications|patient advocate.{0,20}(call|billing)|security officer|food service|assistant professor|faculty", re.I)
@@ -105,12 +107,12 @@ BSW_TITLE = re.compile(r"\bbsw\b|\blbsw\b|bachelor", re.I)
 MASTERS = re.compile(r"\bmsw\b|master'?s?’?s?\s+(of|in|degree|level|prepared)|graduate degree|\blcsw\b|\blicsw\b|\blmsw\b", re.I)
 BACHELORS = re.compile(r"\bbsw\b|\blbsw\b|bachelor|baccalaureate|\bb\.?s\.?w\b|\bba/bs\b|\bbs/ba\b|four.year degree|undergraduate degree", re.I)
 NO_DEGREE = re.compile(r"high school (diploma|graduate)|\bged\b|associate'?s?’?s? degree", re.I)
-LICENSE = re.compile(r"\blbsw\b|\blsw\b|\blicensed (bachelor|social work)|\bsocial work(er)?s? licen[sc]", re.I)
+LICENSE = re.compile(r"\blicensed social worker|\blbsw\b|\blsw\b|\blicensed (bachelor|social work)|\bsocial work(er)?s? licen[sc]", re.I)
 LICENSE_SOFT = re.compile(r"(preferred|not required|within \d+|eligible|obtain|a plus)", re.I)
 YEARS = re.compile(r"(\d{1,2}|one|two|three|four|five|six|seven|eight|ten)\s*(?:\(\d+\)\s*)?(?:\+|plus|or more|to \d+|\s*[-–]\s*\d+)?\s*(?:\(?\+?\)?\s*)?years?[’'`]?\s*(?:of\s+)?(?:[\w/,&-]+\s+){0,7}?experience", re.I)
 WORDS = {w: n for n, w in enumerate("zero one two three four five six seven eight nine ten".split())}
 NURSE_ONLY = re.compile(r"\b(registered nurse|r\.?n\.? licen[sc]e|licensed (as a )?(rn|registered nurse)|nursing degree|bsn)\b", re.I)
-EXCLUDED_PLACE = re.compile(r"harrisonburg|rockingham (county|memorial)", re.I)
+EXCLUDED_PLACE = re.compile(r"harrisonburg|rockingham memorial|rockingham county.*(virginia|\bva\b)", re.I)
 
 STATES = {
     "alabama": "AL", "alaska": "AK", "arizona": "AZ", "arkansas": "AR", "california": "CA", "colorado": "CO", "connecticut": "CT",
@@ -209,6 +211,8 @@ def clean_location(raw: str, home_state: Optional[str]) -> tuple[str, bool]:
         raw = re.sub(rf",\s*{name}(\s*,\s*{name})*(?=\s*(;|,|$))", f", {STATES[name]}", raw, flags=re.I)
     remote = bool(re.search(r"remote|work from home|telework", raw, re.I))
     lower = raw.lower()
+    if raw.lower() in STATES:
+        return f"{raw}, {STATES[raw.lower()]}", remote
     if not ABBR.search(raw):
         # Longest names first so "West Virginia" wins over "Virginia".
         state = next((STATES[n] for n in sorted(STATES, key=len, reverse=True) if re.search(rf"\b{n}\b", lower)), None) or home_state
@@ -335,16 +339,30 @@ def from_greenhouse(token: str, name: str) -> tuple[str, bool, list[dict]]:
     return name, bool(raw), [j for j in out if j]
 
 
+def adzuna_location(job: dict) -> Optional[str]:
+    """"Bedford, VA" from Adzuna's area list; None for places outside the US states."""
+    area = [a for a in (job.get("area") or []) if a]
+    if len(area) < 2:
+        return "United States" if area else None
+    state = STATES.get(area[1].lower())
+    if not state:
+        return None
+    return f"{area[-1]}, {state}" if len(area) > 2 else area[1]
+
+
 def from_adzuna() -> list[dict]:
     out = []
-    for what in ADZUNA_SEARCHES:
-        for j in fetch_adzuna(countries=["us"], category="social-work-jobs", what=what, max_pages=2,
-                              extra_params={"sort_by": "date", "max_days_old": 30}):
+    for what, place in ADZUNA_SEARCHES:
+        extra = {"sort_by": "date", "max_days_old": 30, **({"where": place} if place else {})}
+        for j in fetch_adzuna(countries=["us"], category="social-work-jobs", what=what, max_pages=2, extra_params=extra):
+            location = adzuna_location(j)
+            if not location or EXCLUDED_PLACE.search(", ".join(reversed(j.get("area") or []))):
+                continue
             lo, hi = j.get("salary_min"), j.get("salary_max")
             pay = (None, None, None)
-            if lo and hi and 20000 <= lo <= 160000:
+            if not j.get("salary_is_predicted") and lo and hi and 20000 <= lo <= 160000:
                 pay = (f"${lo:,.0f}–${hi:,.0f} a year" if hi > lo else f"${lo:,.0f} a year", round(lo), round(hi))
-            out.append(make_job(j["company"] or "Employer on Adzuna", j["title"], j["location"], j["url"], "adzuna",
+            out.append(make_job(j["company"] or "Employer on Adzuna", j["title"], location, j["url"], "adzuna",
                                 j.get("posted"), strip_html(j.get("description", "")), pay=pay))
     return [j for j in out if j]
 

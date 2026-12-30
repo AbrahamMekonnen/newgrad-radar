@@ -113,7 +113,7 @@ export function SocialWorkBoard() {
   return (
     <div>
       <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Social work jobs</h1>
-      <p className="mt-1 max-w-prose text-gray-600 dark:text-gray-300">Openings across the US and remote that a bachelor&apos;s in social work can apply to. New ones are added every morning.</p>
+      <p className="mt-1 max-w-prose text-gray-600 dark:text-gray-300">Openings across the US and remote for someone with a bachelor&apos;s in social work, updated every morning. &ldquo;Check degree&rdquo; means the listing didn&apos;t say, so read it before applying.</p>
 
       {userId === null && (
         <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 p-4">
@@ -180,6 +180,7 @@ export function SocialWorkBoard() {
         <div className="mt-6 text-center"><button type="button" onClick={() => load(jobs.length)} className="min-h-[44px] rounded-lg border border-gray-300 dark:border-slate-600 px-6 text-sm font-semibold text-gray-900 dark:text-white">Show more jobs</button></div>
       )}
       {userId && <ShareMyProgress userId={userId} />}
+      <p className="mt-8 text-xs text-gray-500 dark:text-gray-400">Some listings come from <a href="https://www.adzuna.com" target="_blank" rel="noopener noreferrer" className="underline">Jobs by Adzuna</a>.</p>
     </div>
   );
 }
