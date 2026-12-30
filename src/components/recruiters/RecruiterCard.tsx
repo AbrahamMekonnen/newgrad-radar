@@ -1,6 +1,5 @@
 'use client';
 
-import { draftField } from '@/lib/social-work';
 import { Recruiter } from '@/lib/types';
 import { VoteButtons } from './VoteButtons';
 import { EmailComposeMenu } from './EmailComposeMenu';
@@ -103,7 +102,7 @@ export function RecruiterCard({ recruiter, onVote, compact = false }: RecruiterC
   const emailSubject = 'Interest in opportunities';
   const emailBody =
     `Hi ${firstName},\n\n` +
-    `I'm reaching out about early-career ${draftField()} opportunities on your team. ` +
+    `I'm reaching out about early-career software engineering opportunities on your team. ` +
     `I'd love to learn more about any open roles that could be a fit for my background, ` +
     `and I've attached my resume for your reference.\n\n` +
     `Would you have a few minutes to connect?\n\n` +

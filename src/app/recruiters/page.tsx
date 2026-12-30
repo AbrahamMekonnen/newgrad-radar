@@ -1,6 +1,5 @@
 'use client';
 
-import { draftField } from '@/lib/social-work';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
@@ -170,7 +169,7 @@ export default function RecruitersPage() {
   const emailAllSubject = selected ? `Interest in opportunities at ${selected.name}` : '';
   const emailAllBody = selected
     ? `Hi there,\n\n` +
-      `I'm reaching out about early-career ${draftField()} opportunities at ${selected.name}. ` +
+      `I'm reaching out about early-career software engineering opportunities at ${selected.name}. ` +
       `I'd love to learn more about any open roles that could be a fit for my background, ` +
       `and I've attached my resume for your reference.\n\n` +
       `Would you have a few minutes to connect?\n\n` +

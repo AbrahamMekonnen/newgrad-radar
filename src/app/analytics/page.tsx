@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { swCategoryLabel } from '@/lib/social-work';
 import { AuthGuard } from '@/components/auth/AuthGuard';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -104,14 +103,6 @@ interface RawApplicationLog {
 // Type guard function for RawApplicationLog
 function isRawApplicationLog(data: unknown): data is RawApplicationLog {
   return typeof data === 'object' && data !== null && 'status' in data && 'created_at' in data;
-}
-
-// Tech jobs are grouped by company tier. Social work jobs have no tier, so they
-// are grouped by kind of work.
-function groupOf(a: ApplicationData): string {
-  const kinds = a.job?.role_types || [];
-  if (kinds.includes('social_work')) return kinds.map(swCategoryLabel).find(Boolean) || 'Social work';
-  return a.job?.tier || 'Unknown';
 }
 
 type TierMetric = 'interviewRate' | 'responseRate' | 'offerRate';
@@ -249,13 +240,13 @@ function AnalyticsContent({ userId }: { userId: string }) {
   // Tier breakdown for bar chart
   const tierCounts: Record<string, number> = {};
   confirmedApplications.forEach(a => {
-    const tier = groupOf(a);
+    const tier = a.job?.tier || 'unknown';
     tierCounts[tier] = (tierCounts[tier] || 0) + 1;
   });
 
   const tierData = Object.entries(tierCounts)
     .map(([tier, count]) => ({
-      name: tier in TIER_COLORS ? tier.toUpperCase() : tier,
+      name: tier.toUpperCase(),
       count,
       fill: TIER_COLORS[tier] || '#6B7280',
     }))
@@ -281,7 +272,7 @@ function AnalyticsContent({ userId }: { userId: string }) {
   // Success rate by tier
   const tierStats: Record<string, { total: number; responses: number; interviews: number; offers: number }> = {};
   confirmedApplications.forEach(a => {
-    const tier = groupOf(a);
+    const tier = a.job?.tier || 'unknown';
     if (!tierStats[tier]) {
       tierStats[tier] = { total: 0, responses: 0, interviews: 0, offers: 0 };
     }
@@ -299,7 +290,7 @@ function AnalyticsContent({ userId }: { userId: string }) {
 
   const tierSuccessData = Object.entries(tierStats)
     .map(([tier, stats]) => ({
-      name: tier in TIER_COLORS ? tier.toUpperCase() : tier,
+      name: tier.toUpperCase(),
       total: stats.total,
       responseRate: stats.total > 0 ? Math.round((stats.responses / stats.total) * 100) : 0,
       interviewRate: stats.total > 0 ? Math.round((stats.interviews / stats.total) * 100) : 0,
@@ -459,7 +450,7 @@ function AnalyticsContent({ userId }: { userId: string }) {
 
             {/* By company tier */}
             <div className="bg-white dark:bg-slate-800 rounded-lg border border-gray-200 dark:border-slate-700 p-6">
-              <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">By Type</h3>
+              <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">By Company Tier</h3>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={tierData} layout="vertical">
@@ -480,7 +471,7 @@ function AnalyticsContent({ userId }: { userId: string }) {
             {/* Success Rate by Tier */}
             <div className="bg-white dark:bg-slate-800 rounded-lg border border-gray-200 dark:border-slate-700 p-6">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-medium text-gray-900 dark:text-white">Success by Type</h3>
+                <h3 className="text-lg font-medium text-gray-900 dark:text-white">Success by Tier</h3>
                 <div className="flex gap-1 bg-gray-100 dark:bg-slate-700 rounded-lg p-1">
                   {([
                     { key: 'interviewRate', label: 'Interview' },
@@ -656,7 +647,7 @@ function AnalyticsContent({ userId }: { userId: string }) {
                 <h3 className="text-lg font-medium text-gray-900">Resume Analytics (Coming Soon)</h3>
                 <p className="text-gray-600 mt-1">
                   Track which resume versions perform best. Our AI will analyze your applications
-                  and suggest resume tweaks to improve your interview rate at different kinds of employers.
+                  and suggest resume tweaks to improve your interview rate at different company tiers.
                 </p>
                 <div className="flex gap-2 mt-4">
                   <span className="px-3 py-1 bg-blue-100 text-blue-700 text-xs font-medium rounded-full">

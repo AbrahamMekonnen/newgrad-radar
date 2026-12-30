@@ -49,9 +49,3 @@ export function progressOf(rows: { status: string; applied_at: string | null }[]
     offers: sent.filter((r) => r.status === 'offer').length,
   };
 }
-
-/** The field named in recruiter email drafts, from the board this person uses. */
-export function draftField(): string {
-  try { if (localStorage.getItem(FIELD_PREF_KEY) === 'social_work') return 'social work'; } catch { /* default */ }
-  return 'software engineering';
-}
