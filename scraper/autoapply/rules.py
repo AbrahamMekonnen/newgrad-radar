@@ -80,7 +80,7 @@ def matching_jobs(client, rule: dict, cap: int = 500) -> list[dict]:
     f = rule or {}
     q = (client.table("jobs")
          .select("id,title,company_slug,company_name,url,apply_url,ats_type,experience_level,role_types,tier,sponsorship_status,salary_min,location")
-         .eq("is_active", True).neq("is_job", False)
+         .eq("is_active", True).eq("job_field", "tech").neq("is_job", False)
          .in_("ats_type", list(SUPPORTED)))
 
     if f.get("tiers"):
@@ -222,7 +222,7 @@ def enqueue_watchlist_for_user(client, user_id: str, cap_per_run: int = 30) -> i
         slug, jf = entry.get("company_slug"), entry.get("filters") or {}
         jobs = (client.table("jobs")
                 .select("id,title,company_slug,company_name,url,apply_url,ats_type,role_types,experience_level")
-                .eq("company_slug", slug).eq("is_active", True).limit(200).execute().data) or []
+                .eq("company_slug", slug).eq("is_active", True).eq("job_field", "tech").limit(200).execute().data) or []
         for j in jobs:
             if added >= cap_per_run:
                 break

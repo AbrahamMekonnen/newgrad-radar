@@ -4,6 +4,35 @@ from datetime import datetime, timedelta
 from db import get_client
 
 
+def _all_rows(query_factory, page: int = 1000) -> list[dict]:
+    """Read every row (PostgREST returns at most 1000 per response)."""
+    rows, offset = [], 0
+    while True:
+        batch = query_factory().range(offset, offset + page - 1).execute().data or []
+        rows.extend(batch)
+        if len(batch) < page:
+            return rows
+        offset += page
+
+
+def protected_job_ids(client) -> set[str]:
+    """Jobs that belong to someone's history and must survive every cleanup."""
+    keep: set[str] = set()
+    for table in ("saved_jobs", "application_logs", "notified_jobs", "applications", "recruiters"):
+        rows = _all_rows(lambda t=table: client.table(t).select("id, job_id").not_.is_("job_id", "null").order("id"))
+        keep |= {r["job_id"] for r in rows}
+    rows = _all_rows(lambda: client.table("autoapply_job_queue").select("id, job_id").neq("status", "skipped").order("id"))
+    return keep | {r["job_id"] for r in rows if r.get("job_id")}
+
+
+def _delete_jobs(client, keep: set[str], where, chunk: int = 100) -> int:
+    ids = [r["id"] for r in _all_rows(lambda: where(client.table("jobs").select("id")).order("id"))]
+    ids = [i for i in ids if i not in keep]
+    for i in range(0, len(ids), chunk):
+        client.table("jobs").delete().in_("id", ids[i:i + chunk]).execute()
+    return len(ids)
+
+
 def cleanup_old_jobs(days: int = 30, dry_run: bool = False) -> dict:
     """Delete jobs older than specified days.
 
@@ -19,8 +48,6 @@ def cleanup_old_jobs(days: int = 30, dry_run: bool = False) -> dict:
 
     results = {
         "jobs_deleted": 0,
-        "saved_jobs_orphaned": 0,
-        "applications_orphaned": 0,
         "dry_run": dry_run,
         "cutoff_date": cutoff[:10],
     }
@@ -38,30 +65,10 @@ def cleanup_old_jobs(days: int = 30, dry_run: bool = False) -> dict:
         print(f"No jobs older than {days} days to delete")
         return results
 
-    # Get IDs of jobs to delete
-    old_jobs = client.table("jobs").select("id").lt("posted", cutoff).execute()
-    old_job_ids = [j["id"] for j in old_jobs.data]
-
-    # Delete in batches to avoid timeouts
-    batch_size = 100
-    deleted = 0
-
-    for i in range(0, len(old_job_ids), batch_size):
-        batch = old_job_ids[i:i + batch_size]
-
-        # Delete related saved_jobs first (foreign key)
-        saved_result = client.table("saved_jobs").delete().in_("job_id", batch).execute()
-        results["saved_jobs_orphaned"] += len(saved_result.data) if saved_result.data else 0
-
-        # Delete related application_logs
-        app_result = client.table("application_logs").delete().in_("job_id", batch).execute()
-        results["applications_orphaned"] += len(app_result.data) if app_result.data else 0
-
-        # Delete the jobs
-        job_result = client.table("jobs").delete().in_("id", batch).execute()
-        deleted += len(job_result.data) if job_result.data else 0
-
-        print(f"Deleted batch {i // batch_size + 1}: {len(batch)} jobs")
+    # Never delete a job someone saved, applied to or was notified about: those
+    # tables cascade from jobs, so deleting the job would erase their history.
+    keep = protected_job_ids(client)
+    deleted = _delete_jobs(client, keep, lambda q: q.lt("posted", cutoff))
 
     results["jobs_deleted"] = deleted
     print(f"Cleanup complete: {deleted} jobs deleted")
@@ -96,19 +103,10 @@ def cleanup_inactive_jobs(days: int = 14, dry_run: bool = False) -> dict:
         print("No old inactive jobs to delete")
         return {"inactive_deleted": 0}
 
-    # Get and delete
-    old_inactive = client.table("jobs").select("id").eq("is_active", False).lt("updated_at", cutoff).execute()
-    ids = [j["id"] for j in old_inactive.data]
-
-    # Delete related records first
-    client.table("saved_jobs").delete().in_("job_id", ids).execute()
-    client.table("application_logs").delete().in_("job_id", ids).execute()
-
-    # Delete jobs
-    client.table("jobs").delete().in_("id", ids).execute()
-
-    print(f"Deleted {len(ids)} inactive jobs")
-    return {"inactive_deleted": len(ids)}
+    keep = protected_job_ids(client)
+    deleted = _delete_jobs(client, keep, lambda q: q.eq("is_active", False).lt("updated_at", cutoff))
+    print(f"Deleted {deleted} inactive jobs")
+    return {"inactive_deleted": deleted}
 
 
 def get_storage_stats() -> dict:

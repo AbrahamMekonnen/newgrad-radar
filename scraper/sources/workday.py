@@ -263,8 +263,12 @@ class WorkdayScraper:
         config: WorkdayConfig,
         limit: int = 50,
         offset: int = 0,
+        search_text: str = "",
     ) -> List[Dict[str, Any]]:
-        """Fetch jobs from a single Workday instance with infrastructure support."""
+        """Fetch jobs from a single Workday instance with infrastructure support.
+
+        search_text runs Workday's own keyword search (empty = every job).
+        """
         if not requests:
             print("requests module not available")
             return []
@@ -277,7 +281,7 @@ class WorkdayScraper:
         url = self._build_url(config)
 
         # Check cache first
-        cache_key = f"workday:{config.subdomain}:{config.tenant}:{offset}:{limit}"
+        cache_key = f"workday:{config.subdomain}:{config.tenant}:{offset}:{limit}:{search_text}"
         if self.cache:
             try:
                 cached = self.cache.get(cache_key)
@@ -309,7 +313,7 @@ class WorkdayScraper:
                     "appliedFacets": {},
                     "limit": min(PAGE, want - len(all_postings)),
                     "offset": cur,
-                    "searchText": "",
+                    "searchText": search_text,
                 }
 
                 def _do_request(_pl=payload):
@@ -370,6 +374,8 @@ class WorkdayScraper:
                 "url": job_url,
                 "apply_url": job_url,
                 "posted": posted,
+                "posted_text": job.get("postedOn") or "",
+                "external_path": external_path,
                 "source": "workday",
                 "external_id": job.get("bulletFields", [""])[0] if job.get("bulletFields") else "",
             })

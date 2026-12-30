@@ -112,6 +112,7 @@ def fetch_adzuna(
     what: str = "software engineer graduate",
     results_per_page: int = 50,
     max_pages: int = 2,
+    extra_params: Optional[dict] = None,
 ) -> list[dict]:
     """Fetch jobs from Adzuna API with production infrastructure.
 
@@ -149,6 +150,7 @@ def fetch_adzuna(
                 category=category,
                 what=what,
                 results_per_page=results_per_page,
+                extra_params=extra_params,
             )
 
             if not jobs:
@@ -169,6 +171,7 @@ def _fetch_adzuna_page(
     category: str,
     what: str,
     results_per_page: int,
+    extra_params: Optional[dict] = None,
 ) -> tuple[list[dict], int, int]:
     """Fetch a single page of Adzuna results with production infrastructure.
 
@@ -199,6 +202,7 @@ def _fetch_adzuna_page(
         "what": what,
         "category": category,
         "content-type": "application/json",
+        **(extra_params or {}),
     }
 
     # Build full URL with params for caching

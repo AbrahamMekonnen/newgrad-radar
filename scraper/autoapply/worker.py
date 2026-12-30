@@ -63,7 +63,7 @@ def fetch_auto_apply_jobs() -> list[dict]:
 
         active_jobs = client.table("jobs").select("id, url, title").eq(
             "company_slug", company_slug
-        ).eq("is_active", True).execute()
+        ).eq("is_active", True).eq("job_field", "tech").execute()
 
         for job in active_jobs.data or []:
             existing = client.table("application_logs").select("id").eq(

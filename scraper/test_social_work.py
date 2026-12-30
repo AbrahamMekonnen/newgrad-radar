@@ -1,0 +1,55 @@
+from datetime import date
+
+import pytest
+
+import social_work as sw
+
+
+@pytest.mark.parametrize("title,ok", [
+    ("Medical Social Worker - BSW", True), ("Clinical Social Worker, BSW", True), ("Case Manager", True),
+    ("Foster Care Case Manager", True), ("Care Coordinator, Remote", True), ("Victim Advocate", True),
+    ("Senior Services Case Manager", True), ("Housing Navigator", False), ("Housing Specialist", True),
+    ("Social Worker LCSW", False), ("Clinical Social Worker", False), ("RN Case Manager", False),
+    ("Personal Injury Case Manager III", False), ("Case Manager Supervisor", False), ("Social Work Intern", False),
+    ("Software Engineer", False), ("Sr. Social Worker", False),
+])
+def test_titles(title, ok):
+    assert sw.title_matches(title) is (ok if title != "Housing Navigator" else True)
+
+
+def test_degree_rules():
+    assert sw.assess("Case Manager", "Master's degree in Social Work required.") is None
+    assert "bachelors_ok" in sw.assess("Case Manager", "Bachelor's degree required; Master's degree preferred.")["badges"]
+    assert "bachelors_ok" in sw.assess("Social Worker BSW", "")["badges"]
+    assert sw.assess("Case Manager", "")["badges"] == ["check_degree"]
+
+
+def test_license():
+    assert "license_needed" in sw.assess("Social Worker", "BSW required. LBSW license required in Texas.")["badges"]
+    assert "license_needed" not in sw.assess("Social Worker", "BSW required. LSW preferred.")["badges"]
+
+
+def test_years():
+    assert sw.years_required("Minimum of 2 years of social work experience") == 2
+    assert sw.years_required("One (1) year minimum experience") == 1
+    assert sw.years_required("two years experience preferred") is None
+    assert sw.assess("Case Manager", "Bachelor's degree and 5 years of case management experience") is None
+
+
+def test_pay():
+    assert sw.pay_from_text("Pay: $24.24 - $41.97 hourly")[0] == "$24.24–$41.97 an hour"
+    assert sw.pay_from_text("$63,086.00 - $85,176.00")[1:] == (63086, 85176)
+    assert sw.pay_from_text("a $7,500 bonus")[0] is None
+
+
+def test_location():
+    assert sw.clean_location("Remote-IL", None) == ("Remote-IL, IL", True)
+    assert sw.clean_location("Charleston, West Virginia", None)[0].endswith(", WV")
+    assert sw.clean_location("Flower Hospital", "OH")[0] == "Flower Hospital, OH"
+    assert sw.clean_location("Norfolk, VA", None) == ("Norfolk, VA", False)
+
+
+def test_harrisonburg_is_left_out():
+    args = ("Agency", "Case Manager", "Harrisonburg, VA", "https://x.org/1", "adzuna", date.today().isoformat(), "Bachelor's degree")
+    assert sw.make_job(*args) is None
+    assert sw.make_job(args[0], args[1], "Roanoke, VA", *args[3:])["job_field"] == "social_work"

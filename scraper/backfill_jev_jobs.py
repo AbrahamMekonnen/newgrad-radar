@@ -106,7 +106,7 @@ def main() -> None:
     while True:
         q = (client.table("jobs")
              .select("id, title, description, experience_level, role_types, work_modes, work_mode, sponsorship_status, is_job")
-             .eq("is_active", True).not_.is_("description", "null"))
+             .eq("is_active", True).eq("job_field", "tech").not_.is_("description", "null"))
         if args.only_missing:
             q = q.is_("experience_level", "null")
         b = q.range(off, off + 999).execute().data or []
