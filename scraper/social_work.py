@@ -130,10 +130,10 @@ TITLE_OK = re.compile(
 TITLE_NO = re.compile(
     r"\b(rn|r\.n\.|lpn|lvn|lpt|cna|bsn|nurse|nursing|np|physician|doctor|md|pharmac\w*|therapist|therapy|counselor|psycholog\w*|psychiatrist)\b"
     r"|\bl?l?msw\b|master'?s|independent(ly)? licensed|\b(lcsw|licsw|lmsw|lcsw-c|lgsw|lisw|lsw-c|lpc|lmft|lmhc|lcpc)\b|licensed clinical|clinical social work"
-    r"|\b(senior|sr\.?|lead|supervisor|director|manager of|manager, social work|vice president|vp|head of|chief|principal|president)\b(?! services| center| living| housing)"
+    r"|\b(senior|sr\.?|lead|supervisor|director|manager of|manager, social work|worker, manager|coordinator, manager|vice president|vp|head of|chief|principal|president)\b(?! services| center| living| housing)"
     r"|\b(intern|internship|practicum|fellow|volunteer|student)\b"
     r"|personal injury|claims|legal|attorney|paralegal|litigation|software|engineer|developer|data |ai training|sales|marketing|account(ing|ant)|insurance agent"
-    r"|billing|coder|coding|revenue|product|loan|mortgage|crisis communications|patient advocate.{0,20}(call|billing)|security officer|food service|assistant professor|faculty", re.I)
+    r"|billing|coder|coding|revenue|product|loan|mortgage|crisis communications|patient advocate.{0,20}(call|billing)|security officer|food service|quality assurance|assistant professor|faculty", re.I)
 BSW_TITLE = re.compile(r"\bbsw\b|\blbsw\b|bachelor", re.I)
 
 MASTERS = re.compile(r"\bmsw\b|master'?s?’?s?\s+(of|in|degree|level|prepared)|graduate degree|\blcsw\b|\blicsw\b|\blmsw\b", re.I)
@@ -241,6 +241,7 @@ def clean_location(raw: str, home_state: Optional[str]) -> tuple[str, bool]:
     raw = re.sub(r",\s*United States( of America)?$", "", raw)
     for name in sorted(STATES, key=len, reverse=True):
         raw = re.sub(rf",\s*{name}(\s*,\s*{name})*(?=\s*(;|,|$))", f", {STATES[name]}", raw, flags=re.I)
+    raw = re.sub(r"(, [A-Z]{2})(?:\1)+\b", r"\1", raw)  # "San Jose, CA, CA"
     remote = bool(re.search(r"remote|work from home|telework", raw, re.I))
     lower = raw.lower()
     if raw.lower() in STATES:

@@ -96,3 +96,9 @@ def test_feed_jobs(monkeypatch):
 
 def test_nursing_assistant_titles_are_left_out():
     assert not sw.title_matches("LVN Case Manager")
+
+
+def test_repeated_state_and_manager_titles():
+    assert sw.clean_location("San Jose, CA, California", None)[0] == "San Jose, CA"
+    assert not sw.title_matches("Community Health Worker, Manager - Orange County")
+    assert sw.title_matches("Case Manager")
