@@ -237,6 +237,9 @@ def _fetch_adzuna_page(
         print(f"Error parsing Adzuna {country} JSON: {e}")
         return [], 0, 0
 
+    if not data.get("results"):
+        print(f"Adzuna {country} page {page} '{what}': no results (count={data.get('count')}, fields={sorted(data)})")
+
     jobs = []
     valid_count = 0
     invalid_count = 0
