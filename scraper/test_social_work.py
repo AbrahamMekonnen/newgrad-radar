@@ -102,3 +102,9 @@ def test_repeated_state_and_manager_titles():
     assert sw.clean_location("San Jose, CA, California", None)[0] == "San Jose, CA"
     assert not sw.title_matches("Community Health Worker, Manager - Orange County")
     assert sw.title_matches("Case Manager")
+
+
+def test_dedupe_by_id_and_place():
+    row = lambda i, place: {"id": i, "company_slug": "a", "title": "Case Manager", "location": place}
+    kept = sw.dedupe([row("1", "Roanoke, VA"), row("1", "Salem, VA"), row("2", "Roanoke, VA"), row("3", "Norfolk, VA")])
+    assert [j["id"] for j in kept] == ["1", "3"]

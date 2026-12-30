@@ -452,13 +452,20 @@ def collect(known: dict) -> tuple[list[dict], set[str]]:
             jobs += found
         except Exception as e:
             print(f"  {label}: ERROR {type(e).__name__}: {e}")
+    return dedupe(jobs), read
+
+
+def dedupe(jobs: list[dict]) -> list[dict]:
+    """First copy wins (employer sites come before Adzuna). Ids must be unique
+    too: one repeated id makes the database reject the whole batch."""
     unique, seen = [], set()
-    for job in jobs:  # employer sites come first, so they win over Adzuna copies
-        key = (job["company_slug"], job["title"].lower(), job["location"].lower())
-        if key not in seen:
-            seen.add(key)
-            unique.append(job)
-    return unique, read
+    for job in jobs:
+        place = (job["company_slug"], job["title"].lower(), job["location"].lower())
+        if place in seen or job["id"] in seen:
+            continue
+        seen |= {place, job["id"]}
+        unique.append(job)
+    return unique
 
 
 def save(client, jobs: list[dict], existing: dict, read: set[str]) -> None:
@@ -469,6 +476,7 @@ def save(client, jobs: list[dict], existing: dict, read: set[str]) -> None:
     ids = {j["id"] for j in jobs}
     new = [j for j in jobs if j["id"] not in existing]
     added, _, _ = upsert_jobs(new)
+    save_failed = bool(new) and not added
     again = [i for i in ids if i in existing]
     for i in range(0, len(again), 200):
         client.table("jobs").update({"is_active": True, "updated_at": now.isoformat()}).in_("id", again[i:i + 200]).execute()
@@ -488,6 +496,8 @@ def save(client, jobs: list[dict], existing: dict, read: set[str]) -> None:
         old = [i for i in old if i not in keep]
         for i in range(0, len(old), 100):
             client.table("jobs").delete().in_("id", old[i:i + 100]).execute()
+    if save_failed:
+        raise RuntimeError(f"{len(new)} new jobs were found but none could be saved")
     print(f"Added {added}, still open {len(again)}, closed {len(gone)}, deleted {len(old)}")
 
 
