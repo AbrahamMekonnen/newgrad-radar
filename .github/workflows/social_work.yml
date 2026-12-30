@@ -39,18 +39,4 @@ jobs:
           cache-dependency-path: scraper/requirements-scrape.txt
       - run: pip install -r requirements-scrape.txt pytest
       - run: python -m pytest -q test_social_work.py
-      - name: Collect social work jobs
-        env:
-          ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
-          ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
-          USAJOBS_API_KEY: ${{ secrets.USAJOBS_API_KEY }}
-          USAJOBS_EMAIL: ${{ secrets.USAJOBS_EMAIL }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-          DRY_RUN: ${{ github.event_name == 'pull_request' || inputs.dry_run }}
-        run: |
-          if [ "$DRY_RUN" = "true" ]; then
-            python social_work.py --dry-run
-          else
-            python social_work.py
-          fi
+      - run: python probe_sources.py
