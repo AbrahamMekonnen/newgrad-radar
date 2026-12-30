@@ -14,8 +14,8 @@ const COLUMNS = 'id, title, company_name, location, url, apply_url, source, post
 const FILTERS_KEY = 'hr_sw_filters';
 
 interface Tracked { status: TrackedStatus; applied_at: string | null; job: SocialWorkJob }
-interface Filters { place: string; category: string; sort: 'date' | 'salary'; bachelors: boolean; noLicense: boolean }
-const DEFAULTS: Filters = { place: '', category: '', sort: 'date', bachelors: false, noLicense: false };
+interface Filters { place: string; category: string; sort: 'date' | 'salary'; noLicense: boolean }
+const DEFAULTS: Filters = { place: '', category: '', sort: 'date', noLicense: false };
 
 type View = 'open' | 'saved' | 'applied';
 const control = 'min-h-[44px] rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 text-base text-gray-900 dark:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500';
@@ -73,7 +73,6 @@ export function SocialWorkBoard() {
     if (filters.place === 'remote') q = q.contains('work_modes', ['remote']);
     else if (filters.place) q = q.ilike('location', `%, ${filters.place}%`);
     if (filters.category) q = q.contains('role_types', [filters.category]);
-    if (filters.bachelors) q = q.contains('badges', ['bachelors_ok']);
     if (filters.noLicense) q = q.not('badges', 'cs', '{license_needed}');
     q = filters.sort === 'salary' ? q.order('salary_max', { ascending: false, nullsFirst: false }) : q.order('posted', { ascending: false, nullsFirst: false });
     const { data, count, error: failed } = await q.order('id').range(from, from + PAGE - 1);
@@ -153,7 +152,7 @@ export function SocialWorkBoard() {
             <option value="date">Newest first</option><option value="salary">Highest pay first</option>
           </select>
           <div className="col-span-2 flex flex-wrap gap-x-6 lg:col-span-4">
-            {([['bachelors', "Says bachelor's is OK"], ['noLicense', 'Hide jobs needing a state license']] as const).map(([key, label]) => (
+            {([['noLicense', 'Hide jobs needing a state license']] as const).map(([key, label]) => (
               <label key={key} className="flex min-h-[44px] items-center gap-2 text-sm text-gray-800 dark:text-gray-100">
                 <input id={`sw-${key}`} type="checkbox" checked={filters[key]} onChange={(e) => change({ [key]: e.target.checked })} className="h-5 w-5 accent-indigo-600" />{label}
               </label>
