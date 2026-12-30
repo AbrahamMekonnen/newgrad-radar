@@ -324,7 +324,7 @@ def upsert_jobs(jobs: list[dict], dry_run: bool = False) -> tuple[int, int, list
         # NOT stored — the enrich cron fetches them on demand and discards them.
         _extra = {k: job[k] for k in (
             "salary_min", "salary_max", "salary_text",
-            "sponsorship_status", "funding_stage", "deadline",
+            "sponsorship_status", "funding_stage", "deadline", "job_field",
         ) if job.get(k) is not None}
 
         records.append({
@@ -405,7 +405,7 @@ def mark_inactive(active_ids: set[str], dry_run: bool = False) -> int:
 
     try:
         # Get IDs of jobs that should be marked inactive
-        result = client.table("jobs").select("id").eq("is_active", True).execute()
+        result = client.table("jobs").select("id").eq("is_active", True).eq("job_field", "tech").execute()
         all_active = {row["id"] for row in result.data}
         to_deactivate = all_active - active_ids
 
@@ -518,7 +518,7 @@ def cleanup_jobs(dry_run: bool = False) -> dict:
         while True:
             _batch = client.table("jobs").select(
                 "id, title, company_name, posted"
-            ).eq("is_active", True).range(_off, _off + 999).execute().data
+            ).eq("is_active", True).eq("job_field", "tech").range(_off, _off + 999).execute().data
             if not _batch:
                 break
             active_jobs.extend(_batch)

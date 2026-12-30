@@ -83,27 +83,12 @@ def parse_adzuna_date(date_str: Optional[str]) -> Optional[str]:
 
 
 def _validate_job(job: dict) -> tuple[bool, dict]:
-    """Validate a single job using production infrastructure.
+    """A job needs a title and a link.
 
-    Uses validate_question() from scraper_infra for data quality checks.
-    Falls back to pass-through validation when infrastructure unavailable.
+    Do NOT use validate_question() here: it checks interview-question text and
+    rejected every job title, so Adzuna silently returned nothing.
     """
-    if not INFRASTRUCTURE_AVAILABLE:
-        return True, job
-
-    try:
-        is_valid, cleaned_data, errors = validate_question({
-            'content': job.get('title', '') + ' ' + job.get('description', ''),
-            'company': job.get('company', ''),
-            'source': 'adzuna',
-        })
-        if is_valid:
-            # Merge cleaned data
-            job['company'] = cleaned_data.get('company', job.get('company', ''))
-            return True, job
-        return False, job
-    except Exception:
-        return True, job  # Pass through on error
+    return bool(job.get("title") and job.get("url")), job
 
 
 def fetch_adzuna(
@@ -112,6 +97,7 @@ def fetch_adzuna(
     what: str = "software engineer graduate",
     results_per_page: int = 50,
     max_pages: int = 2,
+    extra_params: Optional[dict] = None,
 ) -> list[dict]:
     """Fetch jobs from Adzuna API with production infrastructure.
 
@@ -149,6 +135,7 @@ def fetch_adzuna(
                 category=category,
                 what=what,
                 results_per_page=results_per_page,
+                extra_params=extra_params,
             )
 
             if not jobs:
@@ -169,6 +156,7 @@ def _fetch_adzuna_page(
     category: str,
     what: str,
     results_per_page: int,
+    extra_params: Optional[dict] = None,
 ) -> tuple[list[dict], int, int]:
     """Fetch a single page of Adzuna results with production infrastructure.
 
@@ -199,6 +187,7 @@ def _fetch_adzuna_page(
         "what": what,
         "category": category,
         "content-type": "application/json",
+        **(extra_params or {}),
     }
 
     # Build full URL with params for caching
@@ -216,7 +205,12 @@ def _fetch_adzuna_page(
     try:
         response_text = cached_request(full_url, fetch_fn, ttl=ADZUNA_CACHE_TTL)
         if not response_text:
-            return [], 0, 0
+            # cached_request hides HTTP errors; ask once more so the reason shows.
+            check = requests.get(url, params=params, headers=get_stealth_headers(url), timeout=REQUEST_TIMEOUT)
+            if check.status_code >= 400:
+                print(f"Adzuna HTTP {check.status_code}: {check.text[:200]}")
+                return [], 0, 0
+            response_text = check.text
 
         import json
         data = json.loads(response_text)
@@ -227,6 +221,9 @@ def _fetch_adzuna_page(
     except (ValueError, json.JSONDecodeError) as e:
         print(f"Error parsing Adzuna {country} JSON: {e}")
         return [], 0, 0
+
+    if not data.get("results"):
+        print(f"Adzuna {country} page {page} '{what}': no results (count={data.get('count')}, fields={sorted(data)})")
 
     jobs = []
     valid_count = 0
@@ -269,6 +266,10 @@ def _fetch_adzuna_page(
             "salary_max": salary_max,
             "country": country,
             "description": job.get("description", ""),
+            # e.g. ["US", "Virginia", "Bedford County", "Bedford"]
+            "area": location_obj.get("area") if isinstance(location_obj, dict) else None,
+            # "1" when Adzuna estimated the salary instead of the employer stating it
+            "salary_is_predicted": str(job.get("salary_is_predicted", "0")) == "1",
         }
 
         # Validate job

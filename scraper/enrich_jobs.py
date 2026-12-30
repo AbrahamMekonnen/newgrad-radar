@@ -180,7 +180,7 @@ def enrich(client, limit: int, dry_run: bool, batch_size: int = 6) -> tuple:
     from companies import COMPANIES
     cols = "id,title,url,ats_type,company_slug,experience_level,salary_min,salary_max,sponsorship_status"
     rows = (client.table("jobs").select(cols)
-            .eq("is_active", True).is_("enriched_at", "null")
+            .eq("is_active", True).eq("job_field", "tech").is_("enriched_at", "null")
             .in_("ats_type", ["greenhouse", "lever", "ashby"])
             .order("posted", desc=True).limit(limit).execute().data) or []
     logger.info(f"{len(rows)} un-enriched ATS jobs -> AI enrichment")

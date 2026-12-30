@@ -42,6 +42,7 @@ export function GuestHero({ totalJobCount, className }: GuestHeroProps) {
       const { data } = await supabase
         .from('jobs')
         .select('posted, updated_at')
+        .eq('job_field', 'tech')
         .eq('is_active', true)
         .order('updated_at', { ascending: false })
         .limit(1)

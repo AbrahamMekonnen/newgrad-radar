@@ -168,6 +168,9 @@ export function useSupabaseRealtime(
       // Only process active jobs
       if (!job.is_active) return;
 
+      // Social work jobs have their own board
+      if (job.job_field === 'social_work') return;
+
       // Apply tier filter
       if (!matchesTierFilter(job, tierFilter)) return;
 

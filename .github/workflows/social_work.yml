@@ -1,0 +1,56 @@
+name: Social Work Jobs
+
+on:
+  schedule:
+    # Every morning, about 5:20 AM Eastern
+    - cron: "20 10 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Fetch and filter without writing to the database"
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - "scraper/social_work.py"
+      - "scraper/test_social_work.py"
+      - "scraper/sources/adzuna.py"
+      - ".github/workflows/social_work.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: social-work-${{ github.ref }}
+
+jobs:
+  social-work:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: scraper
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: scraper/requirements-scrape.txt
+      - run: pip install -r requirements-scrape.txt pytest
+      - run: python -m pytest -q test_social_work.py
+      - name: Collect social work jobs
+        env:
+          ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+          ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
+          USAJOBS_API_KEY: ${{ secrets.USAJOBS_API_KEY }}
+          USAJOBS_EMAIL: ${{ secrets.USAJOBS_EMAIL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          DRY_RUN: ${{ github.event_name == 'pull_request' || inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            python social_work.py --dry-run
+          else
+            python social_work.py
+          fi
