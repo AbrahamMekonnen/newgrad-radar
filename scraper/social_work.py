@@ -16,9 +16,7 @@ import html
 import json
 import re
 import sys
-import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
@@ -29,7 +27,7 @@ from db import is_us_location
 from sources.adzuna import fetch_adzuna
 from sources.greenhouse import fetch_greenhouse
 from sources.usajobs import fetch_usajobs
-from sources.workday import WorkdayConfig, WorkdayScraper
+from sources.workday import WorkdayConfig
 
 FIELD = "social_work"
 MAX_YEARS = 3           # skip jobs asking for more experience than this
@@ -41,6 +39,7 @@ DELETE_CLOSED_DAYS = 30 # delete closed jobs nobody saved after this long
 WORKDAY_EMPLOYERS = [
     (WorkdayConfig("carilionclinic", 12, "carilionclinic", "Carilion Clinic", "External_Careers"), "VA"),
     (WorkdayConfig("sentara", 1, "sentara", "Sentara Health", "SCS"), "VA"),
+    (WorkdayConfig("wvumedicine", 1, "wvumedicine", "WVU Medicine", "WVUH"), "WV"),
     (WorkdayConfig("centene", 5, "centene", "Centene", "Centene_External"), None),
     (WorkdayConfig("caresource", 1, "caresource", "CareSource", "CareSource"), None),
     (WorkdayConfig("centerstone", 5, "centerstone", "Centerstone", "CenterstoneCareers"), None),
@@ -56,8 +55,9 @@ WORKDAY_EMPLOYERS = [
     (WorkdayConfig("catalight", 1, "catalight", "Catalight", "Catalight"), None),
     (WorkdayConfig("arkansasprovidercoalition", 503, "arkansasprovidercoalition", "Arkansas Provider Coalition", "arkansasprovidercoalitioncareers"), "AR"),
 ]
-WORKDAY_SEARCHES = ["social worker", "BSW", "case manager", "care coordinator"]
-WORKDAY_PAUSE = 1.6      # seconds between Workday requests, all employers together
+WORKDAY_SEARCHES = ["social worker", "case manager"]
+WORKDAY_PAUSE = 5        # seconds between Workday requests, all employers together
+WORKDAY_MAX_REFUSALS = 4 # after this many "too many requests" answers, leave Workday alone until tomorrow
 
 GREENHOUSE_EMPLOYERS = {
     "housingplus": "HousingPlus",
@@ -65,6 +65,8 @@ GREENHOUSE_EMPLOYERS = {
     "eliotcommunityhumanservices": "Eliot Community Human Services",
     "centerforemploymentopportunities": "Center for Employment Opportunities",
     "ennoblecare": "Ennoble Care",
+    "larkinstreetyouthservices": "Larkin Street Youth Services",
+    "westcoastchildrensclinic": "WestCoast Children's Clinic",
 }
 
 # Adzuna covers the rest of the country (free tier: 1,000 calls a month; this
@@ -253,30 +255,32 @@ def workday_url(cfg: WorkdayConfig, path: str) -> str:
     return f"https://{cfg.subdomain}.wd{cfg.datacenter}.myworkdayjobs.com/en-US/{cfg.site}{path}"
 
 
-_workday_lock = threading.Lock()
+class WorkdayBusy(Exception):
+    """Workday asked us to slow down."""
 
 
-def workday_pause() -> None:
-    """Workday throttles by caller across employers, so all requests share one pace."""
-    with _workday_lock:
-        time.sleep(WORKDAY_PAUSE)
+_refusals = 0
 
 
-def workday_detail(cfg: WorkdayConfig, path: str) -> dict:
-    url = f"https://{cfg.subdomain}.wd{cfg.datacenter}.myworkdayjobs.com/wday/cxs/{cfg.tenant}/{cfg.site}{path}"
-    for attempt in range(3):
-        workday_pause()
-        try:
-            r = requests.get(url, headers={"Accept": "application/json", "User-Agent": "Mozilla/5.0"}, timeout=30)
-            if r.status_code == 429:
-                wait = r.headers.get("Retry-After", "")
-                time.sleep(min(int(wait), 60) if wait.isdigit() else 15 * (attempt + 1))
-                continue
-            r.raise_for_status()
-            return r.json().get("jobPostingInfo") or {}
-        except (requests.RequestException, ValueError):
-            return {}
-    return {}
+def workday_request(method: str, url: str, **kwargs) -> dict:
+    """One paced request. Workday limits callers across all employers, so a 429
+    means wait, and repeated 429s mean stop for the day."""
+    global _refusals
+    if _refusals >= WORKDAY_MAX_REFUSALS:
+        raise WorkdayBusy
+    time.sleep(WORKDAY_PAUSE)
+    r = requests.request(method, url, timeout=30, headers={"Accept": "application/json", "User-Agent": "Mozilla/5.0"}, **kwargs)
+    if r.status_code == 429:
+        _refusals += 1
+        wait = r.headers.get("Retry-After", "")
+        time.sleep(min(int(wait), 120) if wait.isdigit() else 45)
+        raise WorkdayBusy
+    r.raise_for_status()
+    return r.json()
+
+
+def workday_api(cfg: WorkdayConfig) -> str:
+    return f"https://{cfg.subdomain}.wd{cfg.datacenter}.myworkdayjobs.com/wday/cxs/{cfg.tenant}/{cfg.site}"
 
 
 def too_old(posted_text: str) -> bool:
@@ -287,34 +291,42 @@ def too_old(posted_text: str) -> bool:
 def from_workday(entry, known: dict) -> tuple[str, bool, list[dict]]:
     """One employer. `known` maps url -> stored row, so unchanged jobs skip the detail call."""
     cfg, state = entry
-    scraper = WorkdayScraper(use_stealth=False, use_cache=False)
     raw: dict[str, dict] = {}
+    complete = True
     for search in WORKDAY_SEARCHES:
-        workday_pause()
-        for job in scraper.fetch_company(cfg, limit=40, search_text=search):
-            if job.get("external_path"):
-                raw.setdefault(job["external_path"], job)
+        try:
+            page = workday_request("POST", f"{workday_api(cfg)}/jobs",
+                                   json={"appliedFacets": {}, "limit": 20, "offset": 0, "searchText": search})
+        except (WorkdayBusy, requests.RequestException, ValueError):
+            complete = False
+            continue
+        for job in page.get("jobPostings") or []:
+            if job.get("externalPath"):
+                raw.setdefault(job["externalPath"], job)
     out = []
     for path, job in raw.items():
-        if not title_matches(job["title"]) or too_old(job.get("posted_text", "")):
+        if not title_matches(job.get("title") or "") or too_old(job.get("postedOn") or ""):
             continue
         url = workday_url(cfg, path)
         if url in known:
             out.append(known[url])
             continue
-        info = workday_detail(cfg, path)
+        try:
+            info = workday_request("GET", f"{workday_api(cfg)}{path}").get("jobPostingInfo") or {}
+        except (WorkdayBusy, requests.RequestException, ValueError):
+            info = {}
         if not info:  # requirements unknown: try again tomorrow rather than guess
             continue
         country = ((info.get("jobRequisitionLocation") or {}).get("country") or info.get("country") or {}).get("descriptor", "")
         if country and "united states" not in country.lower():
             continue
-        location = info.get("location") or job.get("location") or ""
+        location = info.get("location") or job.get("locationsText") or ""
         made = make_job(cfg.display_name, job["title"], location, url, "workday", info.get("startDate"),
                         strip_html(info.get("jobDescription", "")), state,
                         remote="remote" in str(info.get("remoteType", "")).lower())
         if made:
             out.append(made)
-    return cfg.display_name, bool(raw), out
+    return cfg.display_name, complete and bool(raw), out
 
 
 def from_greenhouse(token: str, name: str) -> tuple[str, bool, list[dict]]:
@@ -353,19 +365,20 @@ def from_usajobs() -> list[dict]:
 def collect(known: dict) -> tuple[list[dict], set[str]]:
     """All jobs found, and the employers whose full listing was read."""
     jobs, read = [], set()
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        futures = [(e[0].display_name, pool.submit(from_workday, e, known)) for e in WORKDAY_EMPLOYERS]
-        futures += [(name, pool.submit(from_greenhouse, token, name)) for token, name in GREENHOUSE_EMPLOYERS.items()]
-        for label, future in futures:
-            try:
-                name, ok, found = future.result()
-            except Exception as e:  # one broken employer must not stop the rest
-                print(f"  {label}: ERROR {type(e).__name__}: {e}")
-                continue
-            print(f"  {name}: {'read' if ok else 'NO RESPONSE'}, {len(found)} kept")
-            if ok:
-                read.add(name)
-            jobs += found
+    # Start at a different employer each day, so none is always last in line.
+    shift = date.today().toordinal() * 5 % len(WORKDAY_EMPLOYERS)
+    tasks = [(name, lambda t=token, n=name: from_greenhouse(t, n)) for token, name in GREENHOUSE_EMPLOYERS.items()]
+    tasks += [(e[0].display_name, lambda e=e: from_workday(e, known)) for e in WORKDAY_EMPLOYERS[shift:] + WORKDAY_EMPLOYERS[:shift]]
+    for label, task in tasks:
+        try:
+            name, ok, found = task()
+        except Exception as e:  # one broken employer must not stop the rest
+            print(f"  {label}: ERROR {type(e).__name__}: {e}")
+            continue
+        print(f"  {name}: {'read' if ok else 'not fully read'}, {len(found)} kept")
+        if ok:
+            read.add(name)
+        jobs += found
     for label, fetch in (("Adzuna", from_adzuna), ("USAJOBS", from_usajobs)):
         try:
             found = fetch()
@@ -396,7 +409,7 @@ def save(client, jobs: list[dict], existing: dict, read: set[str]) -> None:
 
     stale = (now - timedelta(days=STALE_DAYS)).isoformat()
     gone = [r["id"] for r in existing.values() if r["is_active"] and r["id"] not in ids and (
-        r["updated_at"] < stale or (r["source"] in ("workday", "greenhouse") and r["company_name"] in read))]
+        r["updated_at"] < stale or (r["source"] == "greenhouse" and r["company_name"] in read))]
     for i in range(0, len(gone), 200):
         client.table("jobs").update({"is_active": False, "updated_at": now.isoformat()}).in_("id", gone[i:i + 200]).execute()
 
