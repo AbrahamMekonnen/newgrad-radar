@@ -62,6 +62,12 @@ def _background_block(profile) -> str:
     return "\n".join(parts) if parts else "(no background provided)"
 
 
+def _lead_project(profile) -> str:
+    name = (getattr(profile, "custom_answers", None) or {}).get("__fact:lead_project")
+    return (f"When a question asks about a project, something they built, or their AI or agent "
+            f"experience, answer with {name}. ") if name else ""
+
+
 def draft_answers(questions: list, profile, job: dict, max_chars: int = 900) -> dict:
     """questions: list of ResolvedField (or objects with .label). Returns
     {label: drafted_answer}. Reuses learned custom_answers; drafts the rest in
@@ -121,6 +127,7 @@ def draft_answers(questions: list, profile, job: dict, max_chars: int = 900) -> 
         "exactly as the background states it and for the same thing; never add a scale, "
         "user count or outcome that is not written there. Plain and understated: no "
         "\"passionate\", \"excited\", \"eager\", \"thrilled\", \"drawn to\" or \"aligns with\". "
+        + _lead_project(profile) +
         f"Keep each answer under about {max_chars} characters. Tailor cover letters and "
         "motivation answers to the company and role. Return an empty string only when a "
         "truthful answer is impossible from the supplied background.\n\n"

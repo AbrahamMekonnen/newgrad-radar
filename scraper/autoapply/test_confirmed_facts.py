@@ -6,7 +6,7 @@ from autoapply.confirmed_facts import apply
 ME = types.SimpleNamespace(require_sponsorship=False, pronouns="He/him", custom_answers={
     "__fact:gender_preference": "Male", "__fact:race_preference": "Black or African American",
     "__fact:ethnicity_preference": "No", "__fact:veteran_preference": "Not a protected veteran",
-    "__fact:sexual_orientation_preference": "Straight"})
+    "__fact:sexual_orientation_preference": "Straight", "__fact:source_events": "AfroTech, NSBE"})
 YN = [{"label": "Yes", "value": 1}, {"label": "No", "value": 0}]
 
 
@@ -34,6 +34,13 @@ class Facts(unittest.TestCase):
         self.assertEqual(ans("VeteranStatus", vets, "3"), "1")
         self.assertEqual(ans("Are you a protected Veteran?", [{"label": x, "value": x} for x in ("No, I am not a protected veteran", "Yes, I identify as one", "I don't wish to answer")]), "No, I am not a protected veteran")
         self.assertEqual(ans("Pronouns", [{"label": x, "value": x} for x in ("She/her", "He/him", "They/them")]), "He/him")
+
+    def test_heard_at_an_event(self):
+        o = lambda *xs: [{"label": x, "value": x} for x in xs]
+        q = "How did you hear about us?"
+        self.assertEqual(ans(q, o("LinkedIn", "Recruiting Event", "NSBE", "Other"), "LinkedIn"), "NSBE")
+        self.assertEqual(ans(q, o("LinkedIn", "Career Fair/Hiring Event"), "LinkedIn"), "Career Fair/Hiring Event")
+        self.assertEqual(ans(q, o("Careers site", "EliseAI event or conference", "Event (indicate below)", "On Campus Event"), "Careers site"), "Careers site")
 
     def test_nothing_saved_changes_nothing(self):
         other = types.SimpleNamespace(require_sponsorship=None, pronouns="", custom_answers={})

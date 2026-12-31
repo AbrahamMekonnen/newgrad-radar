@@ -1,3 +1,4 @@
+import { eventOption } from '@/lib/event-source';
 import { createHash } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
@@ -387,6 +388,10 @@ export async function POST(request: NextRequest) {
       && pickSearchable(f, profile?.education_school, 'profile', 'Entered the confirmed school into the searchable school directory')) continue;
     if (/how did you hear|where did you hear|heard about/.test(q) && /careers? (website|site)|company website/.test(q)
       && /checkbox/.test(String(f.type || '')) && pick(f, 'Careers Website', 'policy', 'Selected the careers-site source checkbox')) continue;
+    if (fact('source_events') && /hear about|heard about|learn(?:ed)? about/.test(q)) {
+      const event = eventOption(optionLabels(f));
+      if (event && pick(f, event, 'saved', 'Matched the saved recruiting events')) continue;
+    }
     if ((policy?.id === 'source' || /hear about|heard about|learn(?:ed)? about|source/.test(q))
       && pick(f, profile?.default_source || 'Careers Website', profile?.default_source ? 'profile' : 'policy',
         'Used the saved source or the company careers-site source for a job selected in HireRadar')) continue;
@@ -640,7 +645,7 @@ ${voice}
 
 ${voiceBlock}HARD RULES
 - Truth only. Use ONLY the facts in CANDIDATE and JOB below. Never invent an employer, title, date, number, metric, tool, or achievement. If a question cannot be answered truthfully from those facts, return "" for it.
-- Be specific. Every answer names at least one concrete, real detail from CANDIDATE (a project, a technology, a result, a moment). For "why this company/role", tie it to something specific and true from the JOB posting (the actual product, team, or problem it describes). Never vague praise like "your commitment to innovation" or "a great opportunity".
+${fact('lead_project') ? `- When a question asks about a project, something they built, or their AI or agent experience, answer with ${fact('lead_project')}.\n` : ''}- Be specific. Every answer names at least one concrete, real detail from CANDIDATE (a project, a technology, a result, a moment). For "why this company/role", tie it to something specific and true from the JOB posting (the actual product, team, or problem it describes). Never vague praise like "your commitment to innovation" or "a great opportunity".
 - Sound like a real person, not an assistant or a polished essay. Understate rather than oversell. Cut sweeping, self-impressed lines ("exactly the kind of scale I want", "a natural next step", "lines up perfectly"). Plain is good. First person, contractions, one clear point of view.
 - Vary rhythm honestly: uneven sentence lengths, at least one short sentence next to a longer one. But every short sentence must carry a real fact or a turn in thought, never just announce a feeling — standalone lines like "That was hard." or "I loved it." are banned.
 - Don't force a connection. If a project doesn't genuinely relate to the role, don't pretend it does. For "why this company" it's fine to just say plainly and specifically what you'd want to build there.
