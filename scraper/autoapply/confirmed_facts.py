@@ -21,6 +21,21 @@ _SELF = [
 ]
 
 
+_HEARD = re.compile(r"(hear|heard|learn|learned|find out|found out) (about|of)|^source$", re.I)
+# Best first. A company's own event, or one that needs details, is left alone.
+_EVENTS = ["afro ?tech", "nsbe|national society of black engineers",
+           r"recruiting event|career fair|hiring event|recruitment event", r"^conference\b", r"^in[- ]person event"]
+
+
+def event_option(options):
+    for event in _EVENTS:
+        for o in options:
+            label = str(o.get("label", "")).strip()
+            if re.search(event, label, re.I) and not re.search(r"below|specify", label, re.I):
+                return o.get("value", o.get("label"))
+    return None
+
+
 def _pick(options, words):
     for word in words:
         for o in options:
@@ -69,6 +84,9 @@ def apply(fields, profile):
             continue
         if _NEEDS.search(label) and getattr(profile, "require_sponsorship", None) is False:
             _sponsorship(f, label, options)
+            continue
+        if facts.get("__fact:source_events") and options and _HEARD.search(label):
+            _set(f, event_option(options), "matched")
             continue
         for fact, question, choices in _SELF:
             if not question.search(label.replace("VeteranStatus", "Veteran Status")):
