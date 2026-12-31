@@ -530,7 +530,9 @@ export async function POST(request: NextRequest) {
       if (pick(f, noSponsorship ? 'NA' : fact('visa_type'), 'profile',
         noSponsorship ? 'Selected not applicable from the confirmed no-sponsorship status' : 'Matched the confirmed visa type')) continue;
     }
-    if (policy?.id === 'sponsorship' || /sponsor/.test(q)) {
+    if (/without .{0,60}sponsor/.test(q) && profile?.require_sponsorship === false
+      && pick(f, 'Yes', 'profile', 'Authorized to work without sponsorship')) continue;
+    if ((policy?.id === 'sponsorship' || /sponsor/.test(q)) && !/relocat|without .{0,60}sponsor/.test(q)) {
       const authorization = norm(profile?.work_authorization);
       const inferred = /us citizen|permanent resident|green card/.test(authorization) ? 'No'
         : /visa holder|student visa|need sponsorship/.test(authorization) ? 'Yes' : null;

@@ -36,6 +36,7 @@ import icims_adapter as icims            # noqa: E402
 import taleo_adapter as taleo            # noqa: E402
 import workday_adapter as wd             # noqa: E402
 from ai_drafter import draft_answers     # noqa: E402
+import confirmed_facts
 from salary_market import market_salary, salary_answer  # noqa: E402
 
 SUPPORTED = {"greenhouse", "lever", "ashby", "smartrecruiters", "bamboohr", "jobvite", "jazzhr", "recruitee", "breezyhr", "icims", "taleo", "workday"}
@@ -128,6 +129,7 @@ def prepare_application(job: dict, profile) -> dict:
                "provenance": salary_info["source"] if r.category == "salary" else None,
                "values": getattr(r, "values", []) or []}
               for r in res["resolved"]]
+    confirmed_facts.apply(fields, profile)
     filled = [f for f in fields if f["source"] in ("profile", "matched", "market", "eeo", "file", "ai_drafted", "conditional")]
     user_needed = [f for f in fields if f["source"] == "user_needed" and f["required"]]
     total = len(fields) or 1

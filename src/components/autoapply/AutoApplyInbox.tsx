@@ -268,6 +268,11 @@ export function AutoApplyInbox({ embedded = false }: { embedded?: boolean }) {
             ? 'No applications are in the queue yet. Choose Auto Apply on a job card or set criteria in Settings.'
             : `${totalApps} application${totalApps === 1 ? '' : 's'} in your live queue. Showing the newest ${apps.length}.`}
         </p>
+        {totalApps > 0 && (
+          <a href="/apply" className="sm:hidden mt-3 flex min-h-12 items-center justify-center rounded-xl bg-blue-600 px-4 font-semibold text-white">
+            Apply from this phone
+          </a>
+        )}
         {pairingCode && (
           <div className="mt-3 rounded-lg border border-indigo-200 bg-indigo-50 dark:bg-indigo-950/30 p-3 text-sm">
             <p className="font-medium text-indigo-900 dark:text-indigo-200">One-time browser code</p>
