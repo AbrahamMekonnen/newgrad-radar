@@ -31,7 +31,7 @@ export async function middleware(request: NextRequest) {
   // public-with-a-preview (guests see a teaser; the page/API gate the payoff —
   // Recruiters never sends names/emails to a guest), so they're intentionally NOT here.
   const protectedRoutes = ['/my-list', '/applications', '/settings', '/feedback',
-                           '/analytics', '/auto-apply'];
+                           '/analytics', '/auto-apply', '/apply'];
   if (!user && protectedRoutes.some(route => request.nextUrl.pathname.startsWith(route))) {
     const url = request.nextUrl.clone();
     url.pathname = '/auth/login';
